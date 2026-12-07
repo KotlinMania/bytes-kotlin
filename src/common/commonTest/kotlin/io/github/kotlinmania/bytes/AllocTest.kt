@@ -1,4 +1,4 @@
-// port-lint: source tests/test_bytes_odd_alloc.rs + tests/test_bytes_vec_alloc.rs
+// port-lint: tests tests/test_bytes_odd_alloc.rs + tests/test_bytes_vec_alloc.rs
 package io.github.kotlinmania.bytes
 
 import kotlin.test.Test

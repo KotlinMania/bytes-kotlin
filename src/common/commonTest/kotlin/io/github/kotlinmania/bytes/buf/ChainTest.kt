@@ -1,6 +1,7 @@
-// port-lint: source tests/test_chain.rs
+// port-lint: tests tests/test_chain.rs
 package io.github.kotlinmania.bytes.buf
 
+import io.github.kotlinmania.bytes.BytesMut
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -61,4 +62,28 @@ class ChainTest {
         // through the SharedBytes vtable. Kotlin has no raw pointers; the content comparison
         // above is the strongest invariant we can exercise.
     }
+
+    @Test
+    fun chainGrowingBuffer() {
+        val buff = ByteArray(10) { ' '.code.toByte() }
+        val growing = BytesMut.from("wassup".encodeToByteArray())
+        val chained = ByteArrayBufMut(buff).chainMut(growing).chainMut(BytesMut.new())
+
+        chained.putSlice("hey there123123".encodeToByteArray())
+
+        assertTrue(buff.contentEquals("hey there1".encodeToByteArray()))
+        assertTrue(growing.asRef().contentEquals("wassup23123".encodeToByteArray()))
+    }
+
+    @Test
+    fun chainOverflowRemainingMut() {
+        val chained = BytesMut.new().chainMut(BytesMut.new()).chainMut(BytesMut.new())
+
+        assertEquals(Int.MAX_VALUE, chained.remainingMut())
+        chained.putSlice(ByteArray(256))
+        assertEquals(Int.MAX_VALUE, chained.remainingMut())
+    }
+
+    // Upstream `vectored_read` tests `std::io::IoSlice` / `Buf::chunks_vectored`, which is not
+    // part of Kotlin's pure-KMP `Buf` surface.
 }

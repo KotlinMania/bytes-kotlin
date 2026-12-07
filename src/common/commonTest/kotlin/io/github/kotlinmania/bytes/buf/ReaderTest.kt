@@ -1,4 +1,4 @@
-// port-lint: source tests/test_reader.rs
+// port-lint: tests tests/test_reader.rs
 package io.github.kotlinmania.bytes.buf
 
 import kotlin.test.Test

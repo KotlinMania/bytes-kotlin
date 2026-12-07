@@ -1,4 +1,4 @@
-// port-lint: source tests/test_take.rs
+// port-lint: tests tests/test_take.rs
 package io.github.kotlinmania.bytes.buf
 
 import kotlin.test.Test
@@ -38,4 +38,7 @@ class TakeTest {
             abcd.take(2).copyToBytes(3)
         }
     }
+
+    // Upstream `take_chunks_vectored` tests `std::io::IoSlice` / `Buf::chunks_vectored`,
+    // which is not part of Kotlin's pure-KMP `Buf` surface.
 }
