@@ -280,7 +280,7 @@ val swiftExportEnabled =
 val swiftExportEmbeddableVersion =
     providers
         .gradleProperty("versions.swiftExportEmbeddable")
-        .getOrElse("2.4.20-km.5")
+        .getOrElse("2.4.20-km.6")
         .trim()
 val appleFrameworkEnabled = boolProperty("project.apple.framework.enabled", true)
 val appleFrameworkStatic = boolProperty("project.apple.framework.static", false)
@@ -1285,8 +1285,8 @@ val activeNodeExtensionNames =
 activeNodeExtensionNames.forEach { extensionName ->
     rootProject.extensions.configure<BaseNodeJsRootExtension>(extensionName) {
         versions.webpack.version = webpackVersion
-        versions.webpackCli.version = providers.gradleProperty("node.webpackCli.version").getOrElse("7.2.3")
-        versions.karma.version = providers.gradleProperty("node.karma.version").getOrElse("npm:karma-maintained@6.4.8")
+        versions.webpackCli.version = providers.gradleProperty("node.webpackCli.version").getOrElse("7.3.1")
+        versions.karma.version = providers.gradleProperty("node.karma.version").getOrElse("npm:karma-maintained@6.4.9")
         versions.karmaWebpack.version = "file:$patchedKarmaWebpackPackage"
         versions.mocha.version = providers.gradleProperty("node.mocha.version").getOrElse("12.0.0-beta-10")
         versions.kotlinWebHelpers.version = providers.gradleProperty("node.kotlinWebHelpers.version").getOrElse("3.1.0")
@@ -1393,20 +1393,20 @@ if (jvmFfiEnabled && jvmTargetEnabled) {
             filter.includeTestsMatching("*.HostIoTest")
         }
     tasks.named("check") { dependsOn(packagedJniTest) }
+}
 
-    if (androidTargetEnabled) {
-        val compileAndroidJni =
-            FfiBuildSupport.registerAndroidJniTask(
-                project,
-                ffiName,
-                ffiNameLower,
-                nativeFfiEnabled,
-                nativeFfiCompileWrapper,
-                projectKonanDataDirectory.get(),
-            )
-        extensions.getByType<KotlinMultiplatformAndroidComponentsExtension>().onVariants { variant ->
-            requireNotNull(variant.sources.jniLibs).addGeneratedSourceDirectory(compileAndroidJni) { it.nativeDirectory }
-        }
+if (jvmFfiEnabled && androidTargetEnabled) {
+    val compileAndroidJni =
+        FfiBuildSupport.registerAndroidJniTask(
+            project,
+            ffiName,
+            ffiNameLower,
+            nativeFfiEnabled,
+            nativeFfiCompileWrapper,
+            projectKonanDataDirectory.get(),
+        )
+    extensions.getByType<KotlinMultiplatformAndroidComponentsExtension>().onVariants { variant ->
+        requireNotNull(variant.sources.jniLibs).addGeneratedSourceDirectory(compileAndroidJni) { it.nativeDirectory }
     }
 }
 

@@ -46,12 +46,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '21'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.0
+        uses: gradle/actions/setup-gradle@v6.4.1
       - name: Build Linux target and C wrapper (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         run: ./gradlew compileKotlinLinuxX64 linuxX64TestBinaries --no-configuration-cache
@@ -79,12 +79,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '21'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.0
+        uses: gradle/actions/setup-gradle@v6.4.1
       - name: Build Linux target and C wrapper (linuxArm64)
         run: ./gradlew compileKotlinLinuxArm64 linuxArm64TestBinaries --no-configuration-cache
       - name: Upload linuxArm64 test binary

@@ -48,12 +48,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '21'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.0
+        uses: gradle/actions/setup-gradle@v6.4.1
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
@@ -97,12 +97,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '21'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.0
+        uses: gradle/actions/setup-gradle@v6.4.1
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
@@ -146,12 +146,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '21'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.0
+        uses: gradle/actions/setup-gradle@v6.4.1
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
@@ -195,12 +195,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '21'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.0
+        uses: gradle/actions/setup-gradle@v6.4.1
         with:
           cache-provider: basic
       - name: Set up Node.js
