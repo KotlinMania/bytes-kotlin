@@ -60,6 +60,8 @@ jobs:
           ./gradlew
           compileKotlinMacosArm64
           macosArm64TestBinaries
+          macosArm64FeatureTestBinaries
+          compileMacosArm64FeaturePartitions
           --no-configuration-cache
 
       - name: Test macOS target (macosArm64)
@@ -67,6 +69,7 @@ jobs:
         run: >
           ./gradlew
           macosArm64Test
+          testMacosArm64FeaturePartitions
           --no-configuration-cache
 
       - name: Upload test reports (macOS)

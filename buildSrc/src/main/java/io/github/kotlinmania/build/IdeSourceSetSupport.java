@@ -2,6 +2,7 @@ package io.github.kotlinmania.build;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.gradle.api.Project;
 import org.gradle.api.plugins.JavaPluginExtension;
 
@@ -95,9 +96,27 @@ public final class IdeSourceSetSupport {
             Map.entry("watchosDeviceArm64Main", "src/apple/watchos/watchosDeviceArm64Main"),
             Map.entry("watchosDeviceArm64Test", "src/apple/watchos/watchosDeviceArm64Test"),
             Map.entry("watchosSimulatorArm64Main", "src/apple/watchos/watchosSimulatorArm64Main"),
-            Map.entry("watchosSimulatorArm64Test", "src/apple/watchos/watchosSimulatorArm64Test"));
+            Map.entry("watchosSimulatorArm64Test", "src/apple/watchos/watchosSimulatorArm64Test"),
+            Map.entry("aarch64Main", "src/targets/aarch64/aarch64Main"),
+            Map.entry("aarch64Test", "src/targets/aarch64/aarch64Test"),
+            Map.entry("x86_64Main", "src/targets/x86_64/x86_64Main"),
+            Map.entry("x86_64Test", "src/targets/x86_64/x86_64Test"),
+            Map.entry("wasm32Main", "src/targets/wasm32/wasm32Main"),
+            Map.entry("wasm32Test", "src/targets/wasm32/wasm32Test"));
+
+    private static final Map<String, String> DYNAMIC_PATHS = new ConcurrentHashMap<>();
+
+    public static void registerSourceSetDir(String name, String relPath) {
+        if (name != null && !name.isEmpty() && relPath != null && !relPath.isEmpty()) {
+            DYNAMIC_PATHS.put(name, relPath);
+        }
+    }
 
     public static String sourceSetDir(String name) {
+        String dynamic = DYNAMIC_PATHS.get(name);
+        if (dynamic != null) {
+            return dynamic;
+        }
         return HIERARCHICAL_PATHS.getOrDefault(name, "src/" + name);
     }
 

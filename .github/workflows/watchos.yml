@@ -62,6 +62,9 @@ jobs:
           compileKotlinWatchosDeviceArm64
           compileKotlinWatchosSimulatorArm64
           watchosSimulatorArm64TestBinaries
+          watchosSimulatorArm64FeatureTestBinaries
+          compileWatchosDeviceArm64FeaturePartitions
+          compileWatchosSimulatorArm64FeaturePartitions
           --no-configuration-cache
 
       - name: Test watchOS simulator target (watchosSimulatorArm64)
@@ -69,6 +72,7 @@ jobs:
         run: >
           ./gradlew
           watchosSimulatorArm64Test
+          testWatchosSimulatorArm64FeaturePartitions
           --no-configuration-cache
 
       - name: Upload test reports (watchOS)

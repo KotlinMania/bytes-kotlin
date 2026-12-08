@@ -1,5 +1,15 @@
 plugins {
     java
+    `java-gradle-plugin`
+}
+
+gradlePlugin {
+    plugins {
+        register("featurePartitions") {
+            id = "io.github.kotlinmania.feature-partitions"
+            implementationClass = "io.github.kotlinmania.build.FeaturePartitionPlugin"
+        }
+    }
 }
 
 java {

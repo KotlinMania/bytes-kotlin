@@ -31,6 +31,7 @@ import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.Sync;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.TaskProvider;
+import org.gradle.api.tasks.testing.AbstractTestTask;
 import org.gradle.api.tasks.testing.Test;
 import org.gradle.process.ExecOperations;
 
@@ -38,6 +39,9 @@ import org.gradle.process.ExecOperations;
  * Compiles per-target C static wrappers and JVM/Android JNI shared libraries.
  */
 public final class FfiBuildSupport {
+    // Kotlin/Native's AndroidLinker uses API 21 for arm64 and x64.
+    private static final String KOTLIN_NATIVE_ANDROID_API = "21";
+
     private FfiBuildSupport() {}
 
     public abstract static class ExecTask extends DefaultTask {
@@ -209,8 +213,6 @@ public final class FfiBuildSupport {
         String variantCap = isDebug ? "Debug" : "Release";
         String variantLower = isDebug ? "debug" : "release";
         String wrapperTaskName = "compile" + ffiName + "Wrapper" + variantCap + "For" + targetCapitalized;
-        Object minSdkProp = project.findProperty("android.minSdk");
-        String androidMinSdk = minSdkProp != null ? minSdkProp.toString().trim() : "24";
         return project.getTasks().register(wrapperTaskName, ExecTask.class, task -> {
             task.setGroup("build");
             task.setDescription("Compiles " + variantLower + " native C/C++ wrapper sources into static libraries for " + konanTargetName);
@@ -219,7 +221,7 @@ public final class FfiBuildSupport {
             File outFile = new File(outDir, ffiWrapperBase + ".a");
             task.getInputs().files(project.fileTree(cinteropDir, spec -> spec.include("*.c", "*.cpp", "*.S", "*.s", "*.h", "*.hpp")));
             if (konanTargetName.startsWith("android")) {
-                task.getInputs().property("androidMinSdk", androidMinSdk);
+                task.getInputs().property("androidNativeApiLevel", KOTLIN_NATIVE_ANDROID_API);
                 task.getInputs().property("androidArm64BranchProtection", konanTargetName.contains("arm64") ? "standard" : "none");
             }
             if (konanTargetName.startsWith("linux")) {
@@ -271,7 +273,7 @@ public final class FfiBuildSupport {
                     String asmStem = dotIdx > 0 ? asmName.substring(0, dotIdx) : asmName;
                     File asmObj = new File(outDir, "asm_" + i + "_" + asmStem + ".o");
                     if (compileSingleNativeObject(
-                        project, konanTargetName, konanDataDir, konanDeps, androidMinSdk,
+                        project, konanTargetName, konanDataDir, konanDeps,
                         isDebug, isMac, isLinux, isWindows, execOps, asmFile, asmObj
                     ) && asmObj.isFile()) {
                         asmObjFiles.add(asmObj);
@@ -289,7 +291,7 @@ public final class FfiBuildSupport {
                     }
 
                     boolean compiledLocally = compileSingleNativeObject(
-                        project, konanTargetName, konanDataDir, konanDeps, androidMinSdk,
+                        project, konanTargetName, konanDataDir, konanDeps,
                         isDebug, isMac, isLinux, isWindows, execOps, srcFile, tempObj
                     );
                     if (compiledLocally) {
@@ -950,9 +952,7 @@ public final class FfiBuildSupport {
                     task.into(rootProject.getLayout().getBuildDirectory().dir("js/node_modules/" + ffiNpmPackage));
                 }
             );
-            project.getTasks()
-                .matching(t -> t.getName().startsWith("jsNodeTest"))
-                .configureEach(t -> t.dependsOn(copyNodeFfi));
+            configureNodeTestCopy(project, copyNodeFfi, List.of("jsNode"));
         }
 
         if (hasWasmTarget(project)) {
@@ -970,10 +970,17 @@ public final class FfiBuildSupport {
                     task.into(rootProject.getLayout().getBuildDirectory().dir("wasm/node_modules/" + ffiNpmPackage));
                 }
             );
-            project.getTasks()
-                .matching(t -> t.getName().startsWith("wasmJsNodeTest") || t.getName().startsWith("wasmWasiNodeTest"))
-                .configureEach(t -> t.dependsOn(copyWasmNodeFfi));
+            configureNodeTestCopy(project, copyWasmNodeFfi, List.of("wasmJsNode", "wasmWasiNode"));
         }
+    }
+
+    private static void configureNodeTestCopy(Project project, TaskProvider<Copy> copyTask, List<String> runnerPrefixes) {
+        // KGP names a Node feature test <target>NodeFeature<name>Test.
+        project.getTasks().withType(AbstractTestTask.class).matching(task -> {
+            String name = task.getName();
+            return runnerPrefixes.stream().anyMatch(prefix -> name.startsWith(prefix + "Test")
+                || (name.startsWith(prefix + "Feature") && name.endsWith("Test")));
+        }).configureEach(task -> task.dependsOn(copyTask));
     }
 
     private static boolean hasJsTarget(Project project) {
@@ -1041,9 +1048,7 @@ public final class FfiBuildSupport {
                             task.into(rootProject.getLayout().getBuildDirectory().dir("js/node_modules/@kotlinmania/" + ibFfiLower + "-native-bindings"));
                         }
                     );
-                    project.getTasks()
-                        .matching(t -> t.getName().startsWith("jsNodeTest"))
-                        .configureEach(t -> t.dependsOn(copyIbNode));
+                    configureNodeTestCopy(project, copyIbNode, List.of("jsNode"));
                 }
                 if (wasmEnabled) {
                     TaskProvider<Copy> copyIbWasmNode = project.getTasks().register(
@@ -1060,9 +1065,7 @@ public final class FfiBuildSupport {
                             task.into(rootProject.getLayout().getBuildDirectory().dir("wasm/node_modules/@kotlinmania/" + ibFfiLower + "-native-bindings"));
                         }
                     );
-                    project.getTasks()
-                        .matching(t -> t.getName().startsWith("wasmJsNodeTest") || t.getName().startsWith("wasmWasiNodeTest"))
-                        .configureEach(t -> t.dependsOn(copyIbWasmNode));
+                    configureNodeTestCopy(project, copyIbWasmNode, List.of("wasmJsNode", "wasmWasiNode"));
                 }
             }
         }
@@ -1172,7 +1175,6 @@ public final class FfiBuildSupport {
         String konanTargetName,
         File konanDataDir,
         File konanDeps,
-        String androidMinSdk,
         boolean isDebug,
         boolean isMac,
         boolean isLinux,
@@ -1221,9 +1223,8 @@ public final class FfiBuildSupport {
             File sysroot = new File(ndkDir, "sysroot");
             String clangSuffix = isCpp ? "clang++" : "clang";
             boolean isArm64 = konanTargetName.contains("arm64");
-            File clangBin = isArm64
-                ? new File(ndkDir, "bin/aarch64-linux-android" + androidMinSdk + "-" + clangSuffix)
-                : new File(ndkDir, "bin/x86_64-linux-android" + androidMinSdk + "-" + clangSuffix);
+            String clangTarget = isArm64 ? "aarch64-linux-android" : "x86_64-linux-android";
+            File clangBin = new File(ndkDir, "bin/" + clangTarget + KOTLIN_NATIVE_ANDROID_API + "-" + clangSuffix);
             if (clangBin.exists() && sysroot.exists()) {
                 List<String> cmd = new ArrayList<>(List.of(
                     clangBin.getAbsolutePath(), "--sysroot=" + sysroot.getAbsolutePath(), "-fPIC"

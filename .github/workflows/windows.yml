@@ -62,6 +62,8 @@ jobs:
           ./gradlew
           compileKotlinMingwX64
           mingwX64TestBinaries
+          mingwX64FeatureTestBinaries
+          compileMingwX64FeaturePartitions
           --no-configuration-cache
 
       - name: Test Windows target (mingwX64)
@@ -69,6 +71,7 @@ jobs:
         run: >
           ./gradlew
           mingwX64Test
+          testMingwX64FeaturePartitions
           --no-configuration-cache
 
       - name: Upload test reports (Windows)

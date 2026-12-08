@@ -67,6 +67,9 @@ jobs:
             compileKotlinIosArm64 \
             compileKotlinIosSimulatorArm64 \
             iosSimulatorArm64TestBinaries \
+            iosSimulatorArm64FeatureTestBinaries \
+            compileIosArm64FeaturePartitions \
+            compileIosSimulatorArm64FeaturePartitions \
             "assemble${XCF_NAME}XCFramework" \
             --no-configuration-cache
 
@@ -75,6 +78,7 @@ jobs:
         run: >
           ./gradlew
           iosSimulatorArm64Test
+          testIosSimulatorArm64FeaturePartitions
           --no-configuration-cache
 
       - name: Upload test reports (iOS)

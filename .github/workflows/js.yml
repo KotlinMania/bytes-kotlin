@@ -69,7 +69,7 @@ jobs:
         shell: bash
         env:
           ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
-        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses --no-configuration-cache
+        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses compileJsFeaturePartitions --no-configuration-cache
       - name: Test JS targets and N-API bindings (macosArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
         shell: bash
@@ -118,7 +118,7 @@ jobs:
         shell: bash
         env:
           ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
-        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses --no-configuration-cache
+        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses compileJsFeaturePartitions --no-configuration-cache
       - name: Test JS targets and N-API bindings (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
         shell: bash
@@ -167,7 +167,7 @@ jobs:
         shell: bash
         env:
           ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
-        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses --no-configuration-cache
+        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses compileJsFeaturePartitions --no-configuration-cache
       - name: Test JS targets and N-API bindings (linuxArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
         shell: bash
@@ -218,7 +218,7 @@ jobs:
         shell: bash
         env:
           ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
-        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses --no-configuration-cache
+        run: ./gradlew compileDevelopmentLibraryKotlinJs compileProductionLibraryKotlinJs jsMainClasses jsTestClasses compileJsFeaturePartitions --no-configuration-cache
       - name: Test JS targets and N-API bindings (mingwX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
         shell: bash

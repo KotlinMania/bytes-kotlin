@@ -57,6 +57,7 @@ plugins {
     alias(libs.plugins.ktlint)
     alias(libs.plugins.kotlinx.benchmark)
     alias(libs.plugins.kotlin.allopen)
+    id("io.github.kotlinmania.feature-partitions")
     `maven-publish`
     signing
 }

@@ -54,10 +54,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
       - name: Build Linux target and C wrapper (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
-        run: ./gradlew compileKotlinLinuxX64 linuxX64TestBinaries --no-configuration-cache
+        run: ./gradlew compileKotlinLinuxX64 linuxX64TestBinaries linuxX64FeatureTestBinaries compileLinuxX64FeaturePartitions --no-configuration-cache
       - name: Test Linux target (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
-        run: ./gradlew linuxX64Test --no-configuration-cache
+        run: ./gradlew linuxX64Test testLinuxX64FeaturePartitions --no-configuration-cache
       - name: Upload test reports (Linux - linuxX64)
         if: success() || failure()
         uses: actions/upload-artifact@v7
@@ -86,12 +86,12 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
       - name: Build Linux target and C wrapper (linuxArm64)
-        run: ./gradlew compileKotlinLinuxArm64 linuxArm64TestBinaries --no-configuration-cache
-      - name: Upload linuxArm64 test binary
+        run: ./gradlew compileKotlinLinuxArm64 linuxArm64TestBinaries linuxArm64FeatureTestBinaries compileLinuxArm64FeaturePartitions --no-configuration-cache
+      - name: Upload linuxArm64 test binaries
         uses: actions/upload-artifact@v7
         with:
           name: linuxArm64-test-binary
-          path: build/bin/linuxArm64/debugTest/test.kexe
+          path: build/bin/linuxArm64
           retention-days: 1
           if-no-files-found: error
 
@@ -105,12 +105,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Download linuxArm64 test binary
+      - name: Download linuxArm64 test binaries
         uses: actions/download-artifact@v8
         with:
           name: linuxArm64-test-binary
-          path: build/bin/linuxArm64/debugTest
+          path: build/bin/linuxArm64
       - name: Execute Linux target tests natively (linuxArm64)
         run: |
-          chmod +x build/bin/linuxArm64/debugTest/test.kexe
-          ./build/bin/linuxArm64/debugTest/test.kexe
+          shopt -s nullglob
+          for test_binary in build/bin/linuxArm64/debugTest/test.kexe build/bin/linuxArm64/feature*DebugTest/*.kexe; do
+            chmod +x "$test_binary"
+            "$test_binary"
+          done

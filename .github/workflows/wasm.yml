@@ -79,6 +79,8 @@ jobs:
           compileProductionLibraryKotlinWasmWasi
           wasmWasiMainClasses
           wasmWasiTestClasses
+          compileWasmJsFeaturePartitions
+          compileWasmWasiFeaturePartitions
           --no-configuration-cache
       - name: Test WASM targets and N-API / WASI bindings (macosArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
@@ -138,6 +140,8 @@ jobs:
           compileProductionLibraryKotlinWasmWasi
           wasmWasiMainClasses
           wasmWasiTestClasses
+          compileWasmJsFeaturePartitions
+          compileWasmWasiFeaturePartitions
           --no-configuration-cache
       - name: Test WASM targets and N-API / WASI bindings (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
@@ -197,6 +201,8 @@ jobs:
           compileProductionLibraryKotlinWasmWasi
           wasmWasiMainClasses
           wasmWasiTestClasses
+          compileWasmJsFeaturePartitions
+          compileWasmWasiFeaturePartitions
           --no-configuration-cache
       - name: Test WASM targets and N-API / WASI bindings (linuxArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
@@ -258,6 +264,8 @@ jobs:
           compileProductionLibraryKotlinWasmWasi
           wasmWasiMainClasses
           wasmWasiTestClasses
+          compileWasmJsFeaturePartitions
+          compileWasmWasiFeaturePartitions
           --no-configuration-cache
       - name: Test WASM targets and N-API / WASI bindings (mingwX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}

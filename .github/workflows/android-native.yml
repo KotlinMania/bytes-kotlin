@@ -54,7 +54,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
       - name: Build Android Native target and C wrapper (androidNativeArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
-        run: ./gradlew compileKotlinAndroidNativeArm64 androidNativeArm64TestBinaries --no-configuration-cache
+        run: ./gradlew compileKotlinAndroidNativeArm64 androidNativeArm64TestBinaries androidNativeArm64FeatureTestBinaries compileAndroidNativeArm64FeaturePartitions --no-configuration-cache
 
   androidNativeX64:
     name: Build (Android Native - androidNativeX64)
@@ -74,4 +74,4 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
       - name: Build Android Native target and C wrapper (androidNativeX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
-        run: ./gradlew compileKotlinAndroidNativeX64 androidNativeX64TestBinaries --no-configuration-cache
+        run: ./gradlew compileKotlinAndroidNativeX64 androidNativeX64TestBinaries androidNativeX64FeatureTestBinaries compileAndroidNativeX64FeaturePartitions --no-configuration-cache

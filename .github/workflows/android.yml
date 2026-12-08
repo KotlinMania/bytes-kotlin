@@ -65,6 +65,7 @@ jobs:
           assembleAndroidDeviceTest
           assembleUnitTest
           assembleAndroidTest
+          compileAndroidFeaturePartitions
           --no-configuration-cache
       - name: Test Android host and emulator device targets (linuxX64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
@@ -74,6 +75,8 @@ jobs:
           testAndroidHostTest
           verifyAndroidDeviceTestResults
           validateAndroidNativeX64Runtime
+          testAndroidFeaturePartitions
+          testAndroidNativeX64FeaturePartitions
           --no-configuration-cache
       - name: Upload test reports (Android - linuxX64)
         if: success() || failure()
@@ -117,6 +120,7 @@ jobs:
           assembleAndroidDeviceTest
           assembleUnitTest
           assembleAndroidTest
+          compileAndroidFeaturePartitions
           --no-configuration-cache
       - name: Test Android host and JNI bindings (macosArm64)
         if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
@@ -124,6 +128,7 @@ jobs:
           ./gradlew
           setupAndroidSdk
           testAndroidHostTest
+          testAndroidFeaturePartitions
           --no-configuration-cache
       - name: Upload test reports (Android - macosArm64)
         if: success() || failure()

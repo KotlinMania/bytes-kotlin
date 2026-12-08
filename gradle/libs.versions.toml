@@ -37,6 +37,9 @@ collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-im
 rust-lang-kotlin = { module = "io.github.kotlinmania:rust-lang-kotlin", version.ref = "rustLang" }
 
 [bundles]
+bytes-commonMain = [
+  "rust-lang-kotlin",
+]
 bytes-commonTest = [
   "serde-test-kotlin",
 ]
