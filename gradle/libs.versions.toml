@@ -46,3 +46,10 @@ bytes-commonTest = [
 
 # Serde types occur in the public Bytes/BytesMut API.
 bytes-commonMainApi = ["serde-kotlin"]
+bytes-kotlin-std-featureMain = [
+  "rust-lang-kotlin",
+]
+bytes-kotlin-serde-featureMain = [
+  "rust-lang-kotlin",
+  "serde-kotlin",
+]
