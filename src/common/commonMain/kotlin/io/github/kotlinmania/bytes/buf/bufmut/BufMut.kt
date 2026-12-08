@@ -1024,7 +1024,7 @@ public interface BufMut<SelfType> {
                     slice1
                 }
             }
-        this.putSlice(slice2.asList())
+        this.putSlice(slice2)
     }
 
     /**
@@ -1121,7 +1121,7 @@ public interface BufMut<SelfType> {
                     slice1
                 }
             }
-        this.putSlice(slice2.asList())
+        this.putSlice(slice2)
     }
 
     /**
@@ -2215,7 +2215,7 @@ public fun Vec<UByte, Global>.putUintLe(n: ULong, nbytes: Int) {
                 slice1
             }
         }
-    this.putSlice(slice2.asList())
+    this.putSlice(slice2)
 }
 
 /**
@@ -2312,7 +2312,7 @@ public fun Vec<UByte, Global>.putIntLe(n: Long, nbytes: Int) {
                 slice1
             }
         }
-    this.putSlice(slice2.asList())
+    this.putSlice(slice2)
 }
 
 /**

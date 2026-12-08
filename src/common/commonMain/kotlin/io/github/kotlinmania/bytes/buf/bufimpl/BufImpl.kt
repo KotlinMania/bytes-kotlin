@@ -259,7 +259,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp1 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp1[0].toInt() shl 8) or bytesTmp1[1].toInt()).toUShort() } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp1 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp1[0].toInt() shl 8) or bytesTmp1[1].toInt()).toUShort() } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -298,7 +298,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure3 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp4 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp4[1].toInt() shl 8) or bytesTmp4[0].toInt()).toUShort() } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp4 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp4[1].toInt() shl 8) or bytesTmp4[0].toInt()).toUShort() } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -340,7 +340,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure6 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp7 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp7[1].toInt() shl 8) or bytesTmp7[0].toInt()).toUShort() } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp7 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp7[1].toInt() shl 8) or bytesTmp7[0].toInt()).toUShort() } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -379,7 +379,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure9 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp10 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp10[0].toInt() shl 8) or bytesTmp10[1].toInt()).toShort() } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp10 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp10[0].toInt() shl 8) or bytesTmp10[1].toInt()).toShort() } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -418,7 +418,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure12 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp13 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp13[1].toInt() shl 8) or bytesTmp13[0].toInt()).toShort() } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp13 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp13[1].toInt() shl 8) or bytesTmp13[0].toInt()).toShort() } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -460,7 +460,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure15 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp16 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp16[1].toInt() shl 8) or bytesTmp16[0].toInt()).toShort() } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp16 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp16[1].toInt() shl 8) or bytesTmp16[0].toInt()).toShort() } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -499,7 +499,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure18 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp19 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp19[0].toUInt() shl 24) or (bytesTmp19[1].toUInt() shl 16) or (bytesTmp19[2].toUInt() shl 8) or bytesTmp19[3].toUInt()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp19 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp19[0].toUInt() shl 24) or (bytesTmp19[1].toUInt() shl 16) or (bytesTmp19[2].toUInt() shl 8) or bytesTmp19[3].toUInt()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -538,7 +538,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure21 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp22 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp22[3].toUInt() shl 24) or (bytesTmp22[2].toUInt() shl 16) or (bytesTmp22[1].toUInt() shl 8) or bytesTmp22[0].toUInt()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp22 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp22[3].toUInt() shl 24) or (bytesTmp22[2].toUInt() shl 16) or (bytesTmp22[1].toUInt() shl 8) or bytesTmp22[0].toUInt()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -580,7 +580,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure24 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp25 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp25[3].toUInt() shl 24) or (bytesTmp25[2].toUInt() shl 16) or (bytesTmp25[1].toUInt() shl 8) or bytesTmp25[0].toUInt()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp25 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp25[3].toUInt() shl 24) or (bytesTmp25[2].toUInt() shl 16) or (bytesTmp25[1].toUInt() shl 8) or bytesTmp25[0].toUInt()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -619,7 +619,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure27 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp28 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp28[0].toInt() shl 24) or (bytesTmp28[1].toInt() shl 16) or (bytesTmp28[2].toInt() shl 8) or bytesTmp28[3].toInt()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp28 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp28[0].toInt() shl 24) or (bytesTmp28[1].toInt() shl 16) or (bytesTmp28[2].toInt() shl 8) or bytesTmp28[3].toInt()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -658,7 +658,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure30 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp31 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp31[3].toInt() shl 24) or (bytesTmp31[2].toInt() shl 16) or (bytesTmp31[1].toInt() shl 8) or bytesTmp31[0].toInt()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp31 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp31[3].toInt() shl 24) or (bytesTmp31[2].toInt() shl 16) or (bytesTmp31[1].toInt() shl 8) or bytesTmp31[0].toInt()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -700,7 +700,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure33 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp34 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp34[3].toInt() shl 24) or (bytesTmp34[2].toInt() shl 16) or (bytesTmp34[1].toInt() shl 8) or bytesTmp34[0].toInt()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp34 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp34[3].toInt() shl 24) or (bytesTmp34[2].toInt() shl 16) or (bytesTmp34[1].toInt() shl 8) or bytesTmp34[0].toInt()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -739,7 +739,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure36 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp37 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp37[0].toULong() shl 56) or (bytesTmp37[1].toULong() shl 48) or (bytesTmp37[2].toULong() shl 40) or (bytesTmp37[3].toULong() shl 32) or (bytesTmp37[4].toULong() shl 24) or (bytesTmp37[5].toULong() shl 16) or (bytesTmp37[6].toULong() shl 8) or bytesTmp37[7].toULong()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp37 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp37[0].toULong() shl 56) or (bytesTmp37[1].toULong() shl 48) or (bytesTmp37[2].toULong() shl 40) or (bytesTmp37[3].toULong() shl 32) or (bytesTmp37[4].toULong() shl 24) or (bytesTmp37[5].toULong() shl 16) or (bytesTmp37[6].toULong() shl 8) or bytesTmp37[7].toULong()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -778,7 +778,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure39 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp40 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp40[7].toULong() shl 56) or (bytesTmp40[6].toULong() shl 48) or (bytesTmp40[5].toULong() shl 40) or (bytesTmp40[4].toULong() shl 32) or (bytesTmp40[3].toULong() shl 24) or (bytesTmp40[2].toULong() shl 16) or (bytesTmp40[1].toULong() shl 8) or bytesTmp40[0].toULong()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp40 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp40[7].toULong() shl 56) or (bytesTmp40[6].toULong() shl 48) or (bytesTmp40[5].toULong() shl 40) or (bytesTmp40[4].toULong() shl 32) or (bytesTmp40[3].toULong() shl 24) or (bytesTmp40[2].toULong() shl 16) or (bytesTmp40[1].toULong() shl 8) or bytesTmp40[0].toULong()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -820,7 +820,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure42 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp43 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp43[7].toULong() shl 56) or (bytesTmp43[6].toULong() shl 48) or (bytesTmp43[5].toULong() shl 40) or (bytesTmp43[4].toULong() shl 32) or (bytesTmp43[3].toULong() shl 24) or (bytesTmp43[2].toULong() shl 16) or (bytesTmp43[1].toULong() shl 8) or bytesTmp43[0].toULong()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp43 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp43[7].toULong() shl 56) or (bytesTmp43[6].toULong() shl 48) or (bytesTmp43[5].toULong() shl 40) or (bytesTmp43[4].toULong() shl 32) or (bytesTmp43[3].toULong() shl 24) or (bytesTmp43[2].toULong() shl 16) or (bytesTmp43[1].toULong() shl 8) or bytesTmp43[0].toULong()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -859,7 +859,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure45 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp46 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp46[0].toLong() shl 56) or (bytesTmp46[1].toLong() shl 48) or (bytesTmp46[2].toLong() shl 40) or (bytesTmp46[3].toLong() shl 32) or (bytesTmp46[4].toLong() shl 24) or (bytesTmp46[5].toLong() shl 16) or (bytesTmp46[6].toLong() shl 8) or bytesTmp46[7].toLong()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp46 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp46[0].toLong() shl 56) or (bytesTmp46[1].toLong() shl 48) or (bytesTmp46[2].toLong() shl 40) or (bytesTmp46[3].toLong() shl 32) or (bytesTmp46[4].toLong() shl 24) or (bytesTmp46[5].toLong() shl 16) or (bytesTmp46[6].toLong() shl 8) or bytesTmp46[7].toLong()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -898,7 +898,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure48 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp49 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp49[7].toLong() shl 56) or (bytesTmp49[6].toLong() shl 48) or (bytesTmp49[5].toLong() shl 40) or (bytesTmp49[4].toLong() shl 32) or (bytesTmp49[3].toLong() shl 24) or (bytesTmp49[2].toLong() shl 16) or (bytesTmp49[1].toLong() shl 8) or bytesTmp49[0].toLong()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp49 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp49[7].toLong() shl 56) or (bytesTmp49[6].toLong() shl 48) or (bytesTmp49[5].toLong() shl 40) or (bytesTmp49[4].toLong() shl 32) or (bytesTmp49[3].toLong() shl 24) or (bytesTmp49[2].toLong() shl 16) or (bytesTmp49[1].toLong() shl 8) or bytesTmp49[0].toLong()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -940,7 +940,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure51 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp52 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp52[7].toLong() shl 56) or (bytesTmp52[6].toLong() shl 48) or (bytesTmp52[5].toLong() shl 40) or (bytesTmp52[4].toLong() shl 32) or (bytesTmp52[3].toLong() shl 24) or (bytesTmp52[2].toLong() shl 16) or (bytesTmp52[1].toLong() shl 8) or bytesTmp52[0].toLong()) } })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp52 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp52[7].toLong() shl 56) or (bytesTmp52[6].toLong() shl 48) or (bytesTmp52[5].toLong() shl 40) or (bytesTmp52[4].toLong() shl 32) or (bytesTmp52[3].toLong() shl 24) or (bytesTmp52[2].toLong() shl 16) or (bytesTmp52[1].toLong() shl 8) or bytesTmp52[0].toLong()) } })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -979,7 +979,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure54 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromBeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromBeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -1018,7 +1018,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure55 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -1060,7 +1060,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure56 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -1099,7 +1099,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure57 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromBeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromBeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -1138,7 +1138,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure58 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -1180,7 +1180,7 @@ public interface Buf<T> {
                 if (this.remaining() < SIZE) {
                     return@closure59 Result.Err(TryGetError(requested = SIZE, available = this.remaining()))
                 }
-                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+                val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
                 if (ret != null) {
                     val ret1 = ret
                     this.advance(SIZE)
@@ -1659,7 +1659,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<UShort, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp65 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp65[0].toInt() shl 8) or bytesTmp65[1].toInt()).toUShort() } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp65 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp65[0].toInt() shl 8) or bytesTmp65[1].toInt()).toUShort() } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -1707,7 +1707,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<UShort, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp67 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp67[1].toInt() shl 8) or bytesTmp67[0].toInt()).toUShort() } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp67 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp67[1].toInt() shl 8) or bytesTmp67[0].toInt()).toUShort() } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -1758,7 +1758,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<UShort, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp69 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp69[1].toInt() shl 8) or bytesTmp69[0].toInt()).toUShort() } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp69 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp69[1].toInt() shl 8) or bytesTmp69[0].toInt()).toUShort() } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -1806,7 +1806,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Short, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp71 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp71[0].toInt() shl 8) or bytesTmp71[1].toInt()).toShort() } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp71 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp71[0].toInt() shl 8) or bytesTmp71[1].toInt()).toShort() } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -1854,7 +1854,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Short, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp73 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp73[1].toInt() shl 8) or bytesTmp73[0].toInt()).toShort() } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp73 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp73[1].toInt() shl 8) or bytesTmp73[0].toInt()).toShort() } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -1905,7 +1905,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Short, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp75 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp75[1].toInt() shl 8) or bytesTmp75[0].toInt()).toShort() } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp75 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp75[1].toInt() shl 8) or bytesTmp75[0].toInt()).toShort() } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -1953,7 +1953,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<UInt, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp77 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp77[0].toUInt() shl 24) or (bytesTmp77[1].toUInt() shl 16) or (bytesTmp77[2].toUInt() shl 8) or bytesTmp77[3].toUInt()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp77 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp77[0].toUInt() shl 24) or (bytesTmp77[1].toUInt() shl 16) or (bytesTmp77[2].toUInt() shl 8) or bytesTmp77[3].toUInt()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2001,7 +2001,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<UInt, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp79 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp79[3].toUInt() shl 24) or (bytesTmp79[2].toUInt() shl 16) or (bytesTmp79[1].toUInt() shl 8) or bytesTmp79[0].toUInt()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp79 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp79[3].toUInt() shl 24) or (bytesTmp79[2].toUInt() shl 16) or (bytesTmp79[1].toUInt() shl 8) or bytesTmp79[0].toUInt()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2052,7 +2052,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<UInt, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp81 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp81[3].toUInt() shl 24) or (bytesTmp81[2].toUInt() shl 16) or (bytesTmp81[1].toUInt() shl 8) or bytesTmp81[0].toUInt()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp81 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp81[3].toUInt() shl 24) or (bytesTmp81[2].toUInt() shl 16) or (bytesTmp81[1].toUInt() shl 8) or bytesTmp81[0].toUInt()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2100,7 +2100,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Int, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp83 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp83[0].toInt() shl 24) or (bytesTmp83[1].toInt() shl 16) or (bytesTmp83[2].toInt() shl 8) or bytesTmp83[3].toInt()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp83 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp83[0].toInt() shl 24) or (bytesTmp83[1].toInt() shl 16) or (bytesTmp83[2].toInt() shl 8) or bytesTmp83[3].toInt()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2148,7 +2148,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Int, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp85 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp85[3].toInt() shl 24) or (bytesTmp85[2].toInt() shl 16) or (bytesTmp85[1].toInt() shl 8) or bytesTmp85[0].toInt()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp85 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp85[3].toInt() shl 24) or (bytesTmp85[2].toInt() shl 16) or (bytesTmp85[1].toInt() shl 8) or bytesTmp85[0].toInt()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2199,7 +2199,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Int, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp87 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp87[3].toInt() shl 24) or (bytesTmp87[2].toInt() shl 16) or (bytesTmp87[1].toInt() shl 8) or bytesTmp87[0].toInt()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp87 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp87[3].toInt() shl 24) or (bytesTmp87[2].toInt() shl 16) or (bytesTmp87[1].toInt() shl 8) or bytesTmp87[0].toInt()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2247,7 +2247,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<ULong, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp89 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp89[0].toULong() shl 56) or (bytesTmp89[1].toULong() shl 48) or (bytesTmp89[2].toULong() shl 40) or (bytesTmp89[3].toULong() shl 32) or (bytesTmp89[4].toULong() shl 24) or (bytesTmp89[5].toULong() shl 16) or (bytesTmp89[6].toULong() shl 8) or bytesTmp89[7].toULong()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp89 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp89[0].toULong() shl 56) or (bytesTmp89[1].toULong() shl 48) or (bytesTmp89[2].toULong() shl 40) or (bytesTmp89[3].toULong() shl 32) or (bytesTmp89[4].toULong() shl 24) or (bytesTmp89[5].toULong() shl 16) or (bytesTmp89[6].toULong() shl 8) or bytesTmp89[7].toULong()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2295,7 +2295,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<ULong, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp91 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp91[7].toULong() shl 56) or (bytesTmp91[6].toULong() shl 48) or (bytesTmp91[5].toULong() shl 40) or (bytesTmp91[4].toULong() shl 32) or (bytesTmp91[3].toULong() shl 24) or (bytesTmp91[2].toULong() shl 16) or (bytesTmp91[1].toULong() shl 8) or bytesTmp91[0].toULong()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp91 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp91[7].toULong() shl 56) or (bytesTmp91[6].toULong() shl 48) or (bytesTmp91[5].toULong() shl 40) or (bytesTmp91[4].toULong() shl 32) or (bytesTmp91[3].toULong() shl 24) or (bytesTmp91[2].toULong() shl 16) or (bytesTmp91[1].toULong() shl 8) or bytesTmp91[0].toULong()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2346,7 +2346,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<ULong, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp93 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp93[7].toULong() shl 56) or (bytesTmp93[6].toULong() shl 48) or (bytesTmp93[5].toULong() shl 40) or (bytesTmp93[4].toULong() shl 32) or (bytesTmp93[3].toULong() shl 24) or (bytesTmp93[2].toULong() shl 16) or (bytesTmp93[1].toULong() shl 8) or bytesTmp93[0].toULong()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp93 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp93[7].toULong() shl 56) or (bytesTmp93[6].toULong() shl 48) or (bytesTmp93[5].toULong() shl 40) or (bytesTmp93[4].toULong() shl 32) or (bytesTmp93[3].toULong() shl 24) or (bytesTmp93[2].toULong() shl 16) or (bytesTmp93[1].toULong() shl 8) or bytesTmp93[0].toULong()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2394,7 +2394,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Long, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp95 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp95[0].toLong() shl 56) or (bytesTmp95[1].toLong() shl 48) or (bytesTmp95[2].toLong() shl 40) or (bytesTmp95[3].toLong() shl 32) or (bytesTmp95[4].toLong() shl 24) or (bytesTmp95[5].toLong() shl 16) or (bytesTmp95[6].toLong() shl 8) or bytesTmp95[7].toLong()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp95 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp95[0].toLong() shl 56) or (bytesTmp95[1].toLong() shl 48) or (bytesTmp95[2].toLong() shl 40) or (bytesTmp95[3].toLong() shl 32) or (bytesTmp95[4].toLong() shl 24) or (bytesTmp95[5].toLong() shl 16) or (bytesTmp95[6].toLong() shl 8) or bytesTmp95[7].toLong()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2442,7 +2442,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Long, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp97 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp97[7].toLong() shl 56) or (bytesTmp97[6].toLong() shl 48) or (bytesTmp97[5].toLong() shl 40) or (bytesTmp97[4].toLong() shl 32) or (bytesTmp97[3].toLong() shl 24) or (bytesTmp97[2].toLong() shl 16) or (bytesTmp97[1].toLong() shl 8) or bytesTmp97[0].toLong()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp97 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp97[7].toLong() shl 56) or (bytesTmp97[6].toLong() shl 48) or (bytesTmp97[5].toLong() shl 40) or (bytesTmp97[4].toLong() shl 32) or (bytesTmp97[3].toLong() shl 24) or (bytesTmp97[2].toLong() shl 16) or (bytesTmp97[1].toLong() shl 8) or bytesTmp97[0].toLong()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2493,7 +2493,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<Long, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp99 = rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp99[7].toLong() shl 56) or (bytesTmp99[6].toLong() shl 48) or (bytesTmp99[5].toLong() shl 40) or (bytesTmp99[4].toLong() shl 32) or (bytesTmp99[3].toLong() shl 24) or (bytesTmp99[2].toLong() shl 16) or (bytesTmp99[1].toLong() shl 8) or bytesTmp99[0].toLong()) } })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> run { val bytesTmp99 = rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })); ((bytesTmp99[7].toLong() shl 56) or (bytesTmp99[6].toLong() shl 48) or (bytesTmp99[5].toLong() shl 40) or (bytesTmp99[4].toLong() shl 32) or (bytesTmp99[3].toLong() shl 24) or (bytesTmp99[2].toLong() shl 16) or (bytesTmp99[1].toLong() shl 8) or bytesTmp99[0].toLong()) } })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2541,7 +2541,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<U128, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromBeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromBeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2589,7 +2589,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<U128, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2640,7 +2640,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<U128, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> U128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2688,7 +2688,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<I128, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromBeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromBeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2736,7 +2736,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<I128, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)
@@ -2787,7 +2787,7 @@ public interface Buf<T> {
             if (this.remaining() < SIZE) {
                 return Result.Err<I128, TryGetError>(TryGetError(requested = SIZE, available = this.remaining()))
             }
-            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<Any>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
+            val ret = (run { val rRecv = this.chunk(); val rRng = 0 until SIZE; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null })?.let({ src -> I128.fromLeBytes(rustDerefPtr<List<UByte>>(((constPtrFromRustCast(src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))) })
             if (ret != null) {
                 val ret1 = ret
                 this.advance(SIZE)

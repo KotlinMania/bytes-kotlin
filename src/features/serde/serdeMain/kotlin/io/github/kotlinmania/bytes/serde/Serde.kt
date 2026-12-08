@@ -1,6 +1,7 @@
 // port-lint: source serde.rs
 package io.github.kotlinmania.bytes.serde
 
+import io.github.kotlinmania.bytes.buf.iter.sizeHint
 import io.github.kotlinmania.bytes.bytes.Bytes
 import io.github.kotlinmania.bytes.bytesmut.BytesMut
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
@@ -11,12 +12,12 @@ import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
-import io.github.kotlinmania.serde.Deserialize
-import io.github.kotlinmania.serde.Deserializer
-import io.github.kotlinmania.serde.Serialize
-import io.github.kotlinmania.serde.Serializer
-import io.github.kotlinmania.serde.de.SeqAccess
-import io.github.kotlinmania.serde.de.Visitor
+import io.github.kotlinmania.serdecore.de.Deserialize
+import io.github.kotlinmania.serdecore.de.Deserializer
+import io.github.kotlinmania.serdecore.de.SeqAccess
+import io.github.kotlinmania.serdecore.de.Visitor
+import io.github.kotlinmania.serdecore.ser.Serialize
+import io.github.kotlinmania.serdecore.ser.Serializer
 
 public fun <S> Bytes.serialize(serializer: S): Result<Ok, Error> where S : Serializer = serializer.serializeBytes(this)
 

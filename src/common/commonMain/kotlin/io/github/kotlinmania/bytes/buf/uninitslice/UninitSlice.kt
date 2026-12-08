@@ -203,6 +203,18 @@ public open class UninitSlice internal constructor(
 
     public open fun indexMut(index: RangeToInclusive<Int>): RustMutableReference<UninitSlice> = UninitSlice.uninit(this.value[index])
 
+    public open operator fun get(index: Range<Int>): UninitSlice = this.index(index)
+
+    public open operator fun get(index: RangeFrom<Int>): UninitSlice = this.index(index)
+
+    public open operator fun get(index: RangeFull): UninitSlice = this.index(index)
+
+    public open operator fun get(index: RangeInclusive<Int>): UninitSlice = this.index(index)
+
+    public open operator fun get(index: RangeTo<Int>): UninitSlice = this.index(index)
+
+    public open operator fun get(index: RangeToInclusive<Int>): UninitSlice = this.index(index)
+
     public companion object {
         public operator fun invoke(value: MutableList<MaybeUninit<UByte>>, fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = UnresolvedTypeLayout()): UninitSlice = UninitSlice(value, fieldLayout)
 
