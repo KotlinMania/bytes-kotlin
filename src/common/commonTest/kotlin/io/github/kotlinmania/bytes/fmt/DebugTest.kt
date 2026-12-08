@@ -1,4 +1,4 @@
-// port-lint: source tests/test_debug.rs
+// port-lint: tests tests/test_debug.rs
 package io.github.kotlinmania.bytes.fmt
 
 import io.github.kotlinmania.bytes.Bytes

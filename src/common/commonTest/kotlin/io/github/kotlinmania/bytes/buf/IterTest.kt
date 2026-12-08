@@ -1,4 +1,4 @@
-// port-lint: source tests/test_iter.rs
+// port-lint: tests tests/test_iter.rs
 package io.github.kotlinmania.bytes.buf
 
 import io.github.kotlinmania.bytes.Bytes

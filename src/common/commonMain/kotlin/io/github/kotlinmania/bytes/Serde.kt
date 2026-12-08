@@ -3,9 +3,9 @@ package io.github.kotlinmania.bytes
 
 import io.github.kotlinmania.serde.SerdeResult
 import io.github.kotlinmania.serdecore.de.Deserializer
-import io.github.kotlinmania.serdecore.de.I8Deserialize
 import io.github.kotlinmania.serdecore.de.SeqAccess
 import io.github.kotlinmania.serdecore.de.SeqElement
+import io.github.kotlinmania.serdecore.de.U8Deserialize
 import io.github.kotlinmania.serdecore.de.Visitor
 import io.github.kotlinmania.serdecore.ser.Serializer
 import kotlin.math.min
@@ -30,12 +30,12 @@ private data object BytesVisitor : Visitor<Bytes> {
         while (true) {
             when (
                 val elem =
-                    access.nextElement(I8Deserialize).fold(
+                    access.nextElement(U8Deserialize).fold(
                         onSuccess = { it },
                         onFailure = { return SerdeResult.failure(it) },
                     )
             ) {
-                is SeqElement.Some -> values.add(elem.value)
+                is SeqElement.Some -> values.add(elem.value.toByte())
                 SeqElement.None -> break
             }
         }
@@ -74,12 +74,12 @@ private data object BytesMutVisitor : Visitor<BytesMut> {
         while (true) {
             when (
                 val elem =
-                    access.nextElement(I8Deserialize).fold(
+                    access.nextElement(U8Deserialize).fold(
                         onSuccess = { it },
                         onFailure = { return SerdeResult.failure(it) },
                     )
             ) {
-                is SeqElement.Some -> values.add(elem.value)
+                is SeqElement.Some -> values.add(elem.value.toByte())
                 SeqElement.None -> break
             }
         }

@@ -12,7 +12,7 @@ coroutines = "1.11.0"
 serialization = "1.13.0"
 datetime = "0.8.0"
 collectionsImmutable = "0.5.2"
-rustLang = "0.3.2"
+rustLang = "0.3.5"
 
 [plugins]
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "androidKmp" }
@@ -43,6 +43,3 @@ bytes-commonTest = [
 
 # Serde types occur in the public Bytes/BytesMut API.
 bytes-commonMainApi = ["serde-kotlin"]
-rust-lang-commonMain = [
-  "rust-lang-kotlin",
-]

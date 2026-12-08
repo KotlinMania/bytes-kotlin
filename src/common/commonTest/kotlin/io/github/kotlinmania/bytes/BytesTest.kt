@@ -1,10 +1,11 @@
-// port-lint: source tests/test_bytes.rs
+// port-lint: tests tests/test_bytes.rs
 package io.github.kotlinmania.bytes
 
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -283,4 +284,22 @@ class BytesTest {
         assertEquals(7, mapped.second)
         assertEquals(42, withoutProvenance(42))
     }
+
+    @Test
+    fun sliceRefAndFromOwner() {
+        val ownedBytes = Bytes.fromOwner("hello world".encodeToByteArray())
+        assertTrue(ownedBytes.eq("hello world"))
+        val ownedStr = Bytes.fromOwner("hello world")
+        assertTrue(ownedStr.eq("hello world"))
+
+        val sub = ownedBytes.sliceRef("world".encodeToByteArray())
+        assertTrue(sub.eq("world"))
+        assertTrue(ownedBytes.sliceRef(byteArrayOf()).isEmpty())
+        assertFailsWith<IllegalArgumentException> {
+            ownedBytes.sliceRef("missing".encodeToByteArray())
+        }
+    }
+
+    // Upstream `test_layout` and raw-pointer `*_empty_addr` tests assert Rust struct memory layout
+    // (`mem::size_of`) and raw pointer addresses, which have no portable Kotlin Multiplatform equivalent.
 }

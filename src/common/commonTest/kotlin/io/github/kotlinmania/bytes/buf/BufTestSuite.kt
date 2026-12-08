@@ -1,4 +1,4 @@
-// port-lint: source tests/test_buf.rs
+// port-lint: tests tests/test_buf.rs
 package io.github.kotlinmania.bytes.buf
 
 import io.github.kotlinmania.bytes.U128
@@ -420,3 +420,6 @@ class ChainSmallBigBufTest : BufTestSuite() {
         return a.chain(b)
     }
 }
+
+// Upstream `chunks_vectored_*` (`std::io::IoSlice`) and `test_deref_buf_forwards` (Rust `DerefMut`)
+// have no direct Kotlin Multiplatform equivalents on the pure-KMP `Buf` surface.

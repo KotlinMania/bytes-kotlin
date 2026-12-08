@@ -1,4 +1,4 @@
-// port-lint: source tests/test_limit.rs
+// port-lint: tests tests/test_limit.rs
 package io.github.kotlinmania.bytes.buf
 
 import kotlin.test.Test

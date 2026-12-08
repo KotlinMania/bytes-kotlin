@@ -1,4 +1,4 @@
-// port-lint: source tests/test_bytes.rs (BytesMut portions) + src/bytes_mut.rs inline tests
+// port-lint: tests tests/test_bytes.rs (BytesMut portions) + src/bytes_mut.rs inline tests
 package io.github.kotlinmania.bytes
 
 import kotlin.test.Test
