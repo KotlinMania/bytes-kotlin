@@ -12,8 +12,8 @@
     "webpack": "^5.0.0"
   },
   "dependencies": {
-    "glob": "^13.0.6",
-    "minimatch": "10.2.6",
+    "glob": "^15.0.0",
+    "minimatch": "11.0.10",
     "webpack-merge": "^6.0.1"
   }
 }
