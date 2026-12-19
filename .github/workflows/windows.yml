@@ -36,9 +36,9 @@ permissions:
 
 jobs:
   build:
-    name: Build and Test (Windows - mingwX64)
+    name: Build (Windows - mingwX64 by toolchain)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'mingwX64' }}
-    runs-on: windows-latest
+    runs-on: macos-latest
     permissions:
       contents: read
     steps:
@@ -53,11 +53,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
-        with:
-          cache-provider: basic
 
       - name: Build Windows target and C wrapper (mingwX64)
-        if: ${{ (inputs.phase || 'build-and-test') != 'test-only' }}
         run: >
           ./gradlew
           compileKotlinMingwX64
@@ -66,21 +63,35 @@ jobs:
           compileMingwX64FeaturePartitions
           --no-configuration-cache
 
-      - name: Test Windows target (mingwX64)
-        if: ${{ (inputs.phase || 'build-and-test') != 'build-only' }}
-        run: >
-          ./gradlew
-          mingwX64Test
-          testMingwX64FeaturePartitions
-          --no-configuration-cache
-
-      - name: Upload test reports (Windows)
-        if: success() || failure()
+      - name: Upload mingwX64 test binaries
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports-windows
-          path: |
-            build/reports/tests/
-            build/test-results/
-          retention-days: 7
-          if-no-files-found: warn
+          name: mingwX64-test-binary
+          path: build/bin/mingwX64
+          retention-days: 1
+          if-no-files-found: error
+
+  mingwX64:
+    name: Test (Windows - mingwX64 native execution)
+    needs: [build]
+    if: ${{ ((inputs.platform || 'all') == 'all' || inputs.platform == 'mingwX64') && (inputs.phase || 'build-and-test') != 'build-only' }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download mingwX64 test binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: mingwX64-test-binary
+          path: build/bin/mingwX64
+
+      - name: Execute Windows target tests natively (mingwX64)
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for test_binary in build/bin/mingwX64/debugTest/test.exe build/bin/mingwX64/feature*DebugTest/*.exe; do
+            "$test_binary"
+          done

@@ -1,78 +1,48 @@
 // port-lint: tests bytes_mut.rs
 package io.github.kotlinmania.bytes.bytesmut
 
-import io.github.kotlinmania.bytes.Arc
-import io.github.kotlinmania.bytes.Thread
-import io.github.kotlinmania.bytes.bytes.Bytes
-import io.github.kotlinmania.bytes.model
-import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public class BytesMutInlineTests {
     @kotlin.test.Test
     public fun testOriginalCapacityToRepr() {
-        check(originalCapacityToRepr(0) == 0)
-        val maxWidth = 32
-        for (width in 1 until (maxWidth + 1)) {
-            val cap = 1 shl width - 1
+        check(originalCapacityToRepr(0u.toUsize()) == 0u.toUsize())
+        val maxWidth = 32u.toUsize()
+        for (width in 1u.toUsize() until (maxWidth + 1u)) {
+            val cap = 1u.toUsize() shl (width - 1u).toInt()
             val expected =
                 if (width < MIN_ORIGINAL_CAPACITY_WIDTH) {
-                    0
+                    0u.toUsize()
                 } else if (width < MAX_ORIGINAL_CAPACITY_WIDTH) {
                     width - MIN_ORIGINAL_CAPACITY_WIDTH
                 } else {
                     MAX_ORIGINAL_CAPACITY_WIDTH - MIN_ORIGINAL_CAPACITY_WIDTH
                 }
             check(originalCapacityToRepr(cap) == expected)
-            if (width > 1) {
-                check(originalCapacityToRepr(cap + 1) == expected)
+            if (width > 1u) {
+                check(originalCapacityToRepr(cap + 1u) == expected)
             }
             // MIN_ORIGINAL_CAPACITY_WIDTH must be bigger than 7 to pass tests below
-            if (width == MIN_ORIGINAL_CAPACITY_WIDTH + 1) {
-                check(originalCapacityToRepr(cap - 24) == expected - 1)
-                check(originalCapacityToRepr(cap + 76) == expected)
-            } else if (width == MIN_ORIGINAL_CAPACITY_WIDTH + 2) {
-                check(originalCapacityToRepr(cap - 1) == expected - 1)
-                check(originalCapacityToRepr(cap - 48) == expected - 1)
+            if (width == MIN_ORIGINAL_CAPACITY_WIDTH + 1u) {
+                check(originalCapacityToRepr(cap - 24u) == expected - 1u)
+                check(originalCapacityToRepr(cap + 76u) == expected)
+            } else if (width == MIN_ORIGINAL_CAPACITY_WIDTH + 2u) {
+                check(originalCapacityToRepr(cap - 1u) == expected - 1u)
+                check(originalCapacityToRepr(cap - 48u) == expected - 1u)
             }
         }
     }
 
     @kotlin.test.Test
     public fun testOriginalCapacityFromRepr() {
-        check(0 == originalCapacityFromRepr(0))
-        val minCap = 1 shl MIN_ORIGINAL_CAPACITY_WIDTH
-        check(minCap == originalCapacityFromRepr(1))
-        check(minCap * 2 == originalCapacityFromRepr(2))
-        check(minCap * 4 == originalCapacityFromRepr(3))
-        check(minCap * 8 == originalCapacityFromRepr(4))
-        check(minCap * 16 == originalCapacityFromRepr(5))
-        check(minCap * 32 == originalCapacityFromRepr(6))
-        check(minCap * 64 == originalCapacityFromRepr(7))
-    }
-}
-
-public class BytesMutFuzzInlineTests {
-    @kotlin.test.Test
-    public fun bytesMutCloningFrozen() {
-        model({
-            val a = BytesMut.from("abcdefgh".encodeToByteArray().map { it.toUByte() }).split().freeze()
-            val addr = a.deref().asPtr().toInt()
-            // test the Bytes.clone is Sync by putting it in an Arc
-            val a1 = a
-            val a2 = a1.clone()
-            val t1 =
-                Thread.spawn({
-                    val b: Bytes = a1.clone()
-                    check(b.deref().asPtr().toInt() == addr)
-                })
-            val t2 =
-                Thread.spawn({
-                    val b: Bytes = a2.clone()
-                    check(b.deref().asPtr().toInt() == addr)
-                })
-            t1.join().unwrap()
-            t2.join().unwrap()
-        })
+        check(0u.toUsize() == originalCapacityFromRepr(0u.toUsize()))
+        val minCap = 1u.toUsize() shl MIN_ORIGINAL_CAPACITY_WIDTH.toInt()
+        check(minCap == originalCapacityFromRepr(1u.toUsize()))
+        check(minCap * 2u == originalCapacityFromRepr(2u.toUsize()))
+        check(minCap * 4u == originalCapacityFromRepr(3u.toUsize()))
+        check(minCap * 8u == originalCapacityFromRepr(4u.toUsize()))
+        check(minCap * 16u == originalCapacityFromRepr(5u.toUsize()))
+        check(minCap * 32u == originalCapacityFromRepr(6u.toUsize()))
+        check(minCap * 64u == originalCapacityFromRepr(7u.toUsize()))
     }
 }

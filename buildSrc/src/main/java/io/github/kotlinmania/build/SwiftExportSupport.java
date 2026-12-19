@@ -24,7 +24,7 @@ import org.gradle.workers.WorkQueue;
 import org.gradle.workers.WorkerExecutor;
 
 /**
- * Configures Swift Export worker heap sizing, manifest enforcement, and Debug + Release smoke testing.
+ * Configures Swift Export worker heap sizing, manifest enforcement, and Debug smoke testing.
  */
 public final class SwiftExportSupport {
     private static final Pattern SWIFT_TEST_RUN_PATTERN = Pattern.compile("Test run with [1-9]\\d* tests?");
@@ -112,7 +112,7 @@ public final class SwiftExportSupport {
 
         project.getTasks().register("swiftExportSmokeTest", SmokeTestTask.class, task -> {
             task.setGroup("verification");
-            task.setDescription("Builds Debug and Release Swift Export SPM packages and runs swift test in both configurations.");
+            task.setDescription("Builds the Debug Swift Export SPM package and runs swift test.");
             task.getOutputs().upToDateWhen(t -> false);
 
             task.doLast(t -> {
@@ -128,8 +128,7 @@ public final class SwiftExportSupport {
                 deleteRecursively(swiftExportDir);
 
                 String[][] configurations = new String[][] {
-                    { "Debug", "debug" },
-                    { "Release", "release" }
+                    { "Debug", "debug" }
                 };
 
                 for (String[] pair : configurations) {

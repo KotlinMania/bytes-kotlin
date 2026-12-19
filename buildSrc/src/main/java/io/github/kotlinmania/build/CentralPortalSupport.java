@@ -36,6 +36,16 @@ public final class CentralPortalSupport {
     private CentralPortalSupport() {}
 
     public static void configure(Project project, String publishProjectName, boolean jvmFfiEnabled, boolean hasAppleTargets) {
+        configure(project, publishProjectName, jvmFfiEnabled, false, hasAppleTargets);
+    }
+
+    public static void configure(
+        Project project,
+        String publishProjectName,
+        boolean jvmFfiEnabled,
+        boolean napiFfiEnabled,
+        boolean hasAppleTargets
+    ) {
         Project rootProject = project.getRootProject();
         PublishingExtension publishing = project.getExtensions().getByType(PublishingExtension.class);
 
@@ -130,6 +140,9 @@ public final class CentralPortalSupport {
             task.dependsOn(centralPortalBundle);
             if (jvmFfiEnabled && project.getTasks().getNames().contains("verifyJniDistribution")) {
                 task.dependsOn("verifyJniDistribution");
+            }
+            if (napiFfiEnabled && project.getTasks().getNames().contains("verifyNapiDistribution")) {
+                task.dependsOn("verifyNapiDistribution");
             }
             task.doLast(t -> uploadToCentralPortal(project, publishProjectName, centralPortalBundle.get().getArchiveFile().get().getAsFile()));
         });

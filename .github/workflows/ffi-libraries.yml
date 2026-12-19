@@ -1,0 +1,116 @@
+name: FFI libraries (JNI, N-API) and native test programs
+
+# The JNI and N-API libraries of every desktop platform, and the Kotlin/Native test programs of the Linux and
+# Windows targets, built on one machine by toolchain.
+# The platforms' own runners only load and test them.
+on:
+  workflow_call:
+    inputs:
+      jvm:
+        description: "Build the debug+release JNI payloads, if the port has any"
+        type: boolean
+        required: false
+        default: false
+      napi:
+        description: "Build the debug+release N-API payloads, if the port has any"
+        type: boolean
+        required: false
+        default: false
+      native:
+        description: "Link the Linux and Windows Kotlin/Native test programs, if the port has native bindings"
+        type: boolean
+        required: false
+        default: false
+      name:
+        description: "What the uploaded artifacts' names start with: one run may call this more than once"
+        type: string
+        required: false
+        default: "ffi"
+
+permissions:
+  contents: read
+
+jobs:
+  libraries:
+    name: Build for every platform by toolchain
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Read which libraries the port has
+        id: port
+        run: |
+          echo "jvm=$(grep -q '^project.ffi.jvm=true' gradle.properties && echo ${{ inputs.jvm }} || echo false)" >> "$GITHUB_OUTPUT"
+          echo "napi=$(grep -q '^project.ffi.napi=true' gradle.properties && echo ${{ inputs.napi }} || echo false)" >> "$GITHUB_OUTPUT"
+          echo "native=$(grep -q '^project.ffi.native=true' gradle.properties && echo ${{ inputs.native }} || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        if: ${{ steps.port.outputs.jvm == 'true' || steps.port.outputs.napi == 'true' || steps.port.outputs.native == 'true' }}
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Gradle
+        if: ${{ steps.port.outputs.jvm == 'true' || steps.port.outputs.napi == 'true' || steps.port.outputs.native == 'true' }}
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-provider: enhanced
+
+      - name: Set up Node.js
+        if: ${{ steps.port.outputs.napi == 'true' }}
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: Set up Yarn
+        if: ${{ steps.port.outputs.napi == 'true' }}
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+
+      - name: Build JNI payloads for every platform (Debug + Release)
+        if: ${{ steps.port.outputs.jvm == 'true' }}
+        run: ./gradlew stageHostJniPayload --no-daemon --max-workers=2 --no-configuration-cache
+
+      - name: Upload JNI payloads (Debug + Release)
+        if: ${{ steps.port.outputs.jvm == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.name }}-jni-payloads
+          path: build/generated/ffi-payloads/jni/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build N-API payloads for every platform (Debug + Release)
+        if: ${{ steps.port.outputs.napi == 'true' }}
+        env:
+          ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
+        run: ./gradlew stageHostNapiPayload --no-daemon --max-workers=2 --no-configuration-cache
+
+      - name: Upload N-API payloads (Debug + Release)
+        if: ${{ steps.port.outputs.napi == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.name }}-napi-payloads
+          path: build/generated/ffi-payloads/napi/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Link the Linux and Windows native test programs
+        if: ${{ steps.port.outputs.native == 'true' }}
+        run: ./gradlew buildForeignNativeTestFfi --no-daemon --max-workers=2 --no-configuration-cache
+
+      - name: Upload native test programs
+        if: ${{ steps.port.outputs.native == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.name }}-native-test-programs
+          path: |
+            build/bin/*/debugTest/test.kexe
+            build/bin/*/debugTest/test.exe
+          if-no-files-found: error
+          retention-days: 1

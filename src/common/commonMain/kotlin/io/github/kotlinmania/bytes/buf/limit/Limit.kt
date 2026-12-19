@@ -3,8 +3,9 @@ package io.github.kotlinmania.bytes.buf.limit
 
 import io.github.kotlinmania.bytes.buf.bufmut.BufMut
 import io.github.kotlinmania.bytes.buf.uninitslice.UninitSlice
-import io.github.kotlinmania.rustlang.core.cmp.min
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.get
+import io.github.kotlinmania.rustlang.core.ops.range.RangeTo
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
 
@@ -14,8 +15,10 @@ import io.github.kotlinmania.rustlang.core.str.len
  */
 public open class Limit<T>(
     public var inner: T,
-    internal var limit: Int,
+    internal var limit: Usize,
 ) {
+    override fun toString(): String = "Limit { inner: $inner, limit: $limit }"
+
     /**
      * Consumes this `Limit`, returning the underlying value.
      */
@@ -45,7 +48,7 @@ public open class Limit<T>(
      * If the inner `BufMut` has fewer bytes than indicated by this method then
      * that is the actual number of available bytes.
      */
-    public open fun limit(): Int = this.limit
+    public open fun limit(): Usize = this.limit
 
     /**
      * Sets the maximum number of bytes that can be written.
@@ -55,24 +58,24 @@ public open class Limit<T>(
      * If the inner `BufMut` has fewer bytes than `lim` then that is the actual
      * number of available bytes.
      */
-    public open fun setLimit(lim: Int) {
+    public open fun setLimit(lim: Usize) {
         this.limit = lim
     }
 
     public companion object
 }
 
-public fun <T> new(inner: T, limit: Int): Limit<T> = Limit(inner = inner, limit = limit)
+public fun <T> new(inner: T, limit: Usize): Limit<T> = Limit(inner = inner, limit = limit)
 
-public fun <T : BufMut<T>> Limit<T>.remainingMut(): Int = min(this.inner.remainingMut(), this.limit)
+public fun <T : BufMut<T>> Limit<T>.remainingMut(): Usize = minOf(this.inner.remainingMut(), this.limit)
 
 public fun <T : BufMut<T>> Limit<T>.chunkMut(): UninitSlice {
     val bytes = this.inner.chunkMut()
-    val end = min(bytes.len(), this.limit)
-    return bytes[0 until end]
+    val end = minOf(bytes.len(), this.limit)
+    return bytes[RangeTo(end = end)]
 }
 
-public fun <T : BufMut<T>> Limit<T>.advanceMut(cnt: Int) {
+public fun <T : BufMut<T>> Limit<T>.advanceMut(cnt: Usize) {
     check(cnt <= this.limit)
     this.inner.advanceMut(cnt)
     this.limit -= cnt
@@ -81,11 +84,11 @@ public fun <T : BufMut<T>> Limit<T>.advanceMut(cnt: Int) {
 internal class LimitBufMutAdapter<T : BufMut<T>>(
     private val value: Limit<T>,
 ) : BufMut<LimitBufMutAdapter<T>> {
-    public override fun remainingMut(): Int = this.value.remainingMut()
+    public override fun remainingMut(): Usize = this.value.remainingMut()
 
     public override fun chunkMut(): UninitSlice = this.value.chunkMut()
 
-    public override fun advanceMut(cnt: Int) = this.value.advanceMut(cnt)
+    public override fun advanceMut(cnt: Usize) = this.value.advanceMut(cnt)
 }
 
 internal fun <T : BufMut<T>> Limit<T>.asBufMut(): LimitBufMutAdapter<T> = LimitBufMutAdapter<T>(this)

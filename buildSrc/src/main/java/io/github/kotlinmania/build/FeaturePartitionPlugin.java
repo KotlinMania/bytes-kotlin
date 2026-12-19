@@ -34,10 +34,12 @@ import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.TaskCollection;
 import org.gradle.api.tasks.TaskProvider;
 import org.gradle.api.tasks.bundling.Jar;
+import org.gradle.api.tasks.testing.AbstractTestTask;
 import org.gradle.api.tasks.testing.Test;
+import org.gradle.api.tasks.testing.TestFilter;
 
 /**
- * Configures main and test source sets for {@code aarch64}, {@code x86_64}, and {@code wasm32}
+ * Configures main and test source sets for {@code aarch64}, {@code x86_64}, {@code wasm32} and {@code portable}
  * and declarative feature partitions ({@code project.feature.<name>.*}) across KMP targets,
  * creating both capability-tagged KLIB/JAR compilations and runnable host feature test tasks.
  */
@@ -79,7 +81,9 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
             "androidNativeArm64"
         )),
         new ArchitectureSourceSet("x86_64", "native", List.of("linuxX64", "mingwX64", "androidNativeX64")),
-        new ArchitectureSourceSet("wasm32", "common", List.of("wasmJs", "wasmWasi"))
+        new ArchitectureSourceSet("wasm32", "common", List.of("wasmJs", "wasmWasi")),
+        // One build of these runs on every processor: they have the code that Rust compiles for none in particular.
+        new ArchitectureSourceSet("portable", "common", List.of("jvm", "android", "js", "wasmJs", "wasmWasi"))
     );
 
     private static final List<String> FFI_ACTUAL_EXCLUDE_SOURCE_SETS = List.of(
@@ -91,7 +95,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         "wasmWasiMain"
     );
 
-    private record FeatureSpec(
+    record FeatureSpec(
         String name,
         String capName,
         String baseDirRel,
@@ -114,7 +118,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
 
     private record FeatureTarget(Named target, Object mainCompilation, FeatureSources main, List<FeatureTest> tests) {}
 
-    private record FeatureTaskDependencies(
+    record FeatureTaskDependencies(
         List<Object> compile,
         List<Object> test,
         List<Object> testBinaries
@@ -209,6 +213,9 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
             List<FeatureSpec> activeSpecs = new ArrayList<>();
 
             for (FeatureSpec spec : specs) {
+                if (ArchitectureBuilds.isArchitecture(spec)) {
+                    continue;
+                }
                 boolean hasSharedMain = project.file(spec.mainRelPath() + "/kotlin").isDirectory();
                 boolean hasSharedTest = project.file(spec.testRelPath() + "/kotlin").isDirectory();
                 List<FeatureTarget> featureTargets = selectFeatureTargets(project, targets, spec, hasSharedMain, hasSharedTest);
@@ -308,7 +315,9 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
                     dependencies.compile().add(invokeNoArg(featureComp, "getCompileTaskProvider"));
 
                     for (FeatureTest test : featureTarget.tests()) {
-                        Object testComp = createFeatureTestCompilation(target, spec, mainComp, featureComp, targetComps);
+                        Object testComp = createFeatureTestCompilation(
+                            target, spec, mainComp, test.baseCompilation(), featureComp, targetComps
+                        );
                         Object testDefaultSs = invokeNoArg(testComp, "getDefaultSourceSet");
                         invokeOneArg(testDefaultSs, "dependsOn", featureTest);
                         attachFeatureTargetSources(
@@ -327,6 +336,12 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
                 }
             }
             excludeFfiActualsFromMainSourceSets(sourceSets, activeSpecs);
+            // An architecture's builds take the sources that the targets have once the features have added theirs.
+            for (FeatureSpec spec : specs) {
+                if (ArchitectureBuilds.isArchitecture(spec)) {
+                    ArchitectureBuilds.configure(project, sourceSets, targets, spec, featureTasksByTarget);
+                }
+            }
         }
 
         for (Named target : targets) {
@@ -524,10 +539,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         if (!project.file(kotlinDir).isDirectory()) {
             return;
         }
-        List<Object> leaves = architecture.targets().stream()
-            .map(target -> sourceSets.findByName(target + suffix))
-            .filter(java.util.Objects::nonNull)
-            .toList();
+        Map<Object, String> leaves = architectureLeaves(sourceSets, architecture, suffix);
         if (leaves.isEmpty()) {
             return;
         }
@@ -538,8 +550,78 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         Object groupSs = sourceSets.maybeCreate(groupName);
         invokeOneArg(groupSs, "dependsOn", parentSourceSet);
         setSingleKotlinSrcDir(groupSs, kotlinDir);
-        for (Object leaf : leaves) {
-            invokeOneArg(leaf, "dependsOn", groupSs);
+        Set<Object> shared = sourceSetsOfOneArchitecture(sourceSets, architecture, parentSourceSet, leaves.keySet(), suffix);
+        List<Object> users = new ArrayList<>(shared);
+        users.addAll(leaves.keySet());
+        for (Object user : users) {
+            Set<Object> above = new LinkedHashSet<>();
+            addDependsOnClosure(user, above);
+            // What another of these source sets brings already is not named again.
+            if (Collections.disjoint(above, shared)) {
+                invokeOneArg(user, "dependsOn", groupSs);
+            }
+        }
+        // An `expect` there has its actuals in the architecture's own ffi folder, as a feature has.
+        leaves.forEach((leaf, target) -> {
+            String platform = "native".equals(architecture.parent()) ? "native" : target;
+            String actualDir = "src/targets/" + architecture.name() + "/ffi/" + groupName + "/" + platform + suffix + "/kotlin";
+            if (project.file(actualDir).isDirectory()) {
+                addKotlinSrcDirs(leaf, List.of(actualDir));
+            }
+        });
+    }
+
+    /** The source sets of the targets of {@code architecture}, each with its target. Android has two of tests. */
+    private static Map<Object, String> architectureLeaves(
+        NamedDomainObjectContainer<Object> sourceSets,
+        ArchitectureSourceSet architecture,
+        String suffix
+    ) {
+        Map<Object, String> leaves = new LinkedHashMap<>();
+        for (String target : architecture.targets()) {
+            List<String> names = "android".equals(target) && "Test".equals(suffix)
+                ? List.of("androidHostTest", "androidDeviceTest")
+                : List.of(target + suffix);
+            for (String name : names) {
+                Object leaf = sourceSets.findByName(name);
+                if (leaf != null) {
+                    leaves.put(leaf, target);
+                }
+            }
+        }
+        return leaves;
+    }
+
+    /**
+     * The source sets between {@code parent} and {@code leaves} that no target of another architecture compiles, as
+     * {@code appleMain}: code there can use what the architecture's own source set declares.
+     */
+    private static Set<Object> sourceSetsOfOneArchitecture(
+        NamedDomainObjectContainer<Object> sourceSets,
+        ArchitectureSourceSet architecture,
+        Object parent,
+        Set<Object> leaves,
+        String suffix
+    ) {
+        Set<Object> shared = new LinkedHashSet<>();
+        leaves.forEach(leaf -> addDependsOnClosure(leaf, shared));
+        Set<Object> others = new LinkedHashSet<>();
+        addDependsOnClosure(parent, others);
+        others.add(parent);
+        for (ArchitectureSourceSet other : ARCHITECTURE_SOURCE_SETS) {
+            if (!other.equals(architecture)) {
+                architectureLeaves(sourceSets, other, suffix).keySet().forEach(leaf -> addDependsOnClosure(leaf, others));
+            }
+        }
+        shared.removeAll(others);
+        return shared;
+    }
+
+    private static void addDependsOnClosure(Object sourceSet, Set<Object> closure) {
+        for (Object parent : (Collection<?>) invokeNoArg(sourceSet, "getDependsOn")) {
+            if (closure.add(parent)) {
+                addDependsOnClosure(parent, closure);
+            }
         }
     }
 
@@ -660,12 +742,15 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         Named target,
         FeatureSpec spec,
         Object mainComp,
+        Object commonTestComp,
         Object featureComp,
         Map<String, Object> existingTargetComps
     ) {
         NamedDomainObjectContainer<Object> compilations = compilationContainer(target);
         Object testComp = compilations.create("feature" + spec.capName() + "Test");
         invokeOneArg(testComp, "associateWith", mainComp);
+        // A feature's tests use the helpers that the crate's other test modules declare.
+        invokeOneArg(testComp, "associateWith", commonTestComp);
         invokeOneArg(testComp, "associateWith", featureComp);
         for (String depFeature : spec.dependsOnFeatures()) {
             Object depComp = existingTargetComps.get(depFeature);
@@ -722,7 +807,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
     }
 
     @SuppressWarnings("unchecked")
-    private static void copyTargetAttributes(AttributeContainer src, AttributeContainer dst) {
+    static void copyTargetAttributes(AttributeContainer src, AttributeContainer dst) {
         for (Attribute<?> attr : src.keySet()) {
             Object val = src.getAttribute(attr);
             if (val != null) {
@@ -731,7 +816,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         }
     }
 
-    private static void registerFeatureTestTasks(
+    static void registerFeatureTestTasks(
         Project project,
         Named target,
         FeatureSpec spec,
@@ -759,12 +844,29 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
                 Provider<RegularFile> input = (Provider<RegularFile>) invokeNoArg(
                     development, "wasmWasi".equals(targetName) ? "getMainFile" : "getMainFileSyncPath"
                 );
+                String rawBrowserExcludes = prop(project, "project.js.browserTestExcludes", "");
+                List<String> browserTestExcludes = new ArrayList<>();
+                for (String token : rawBrowserExcludes.split(",")) {
+                    String trimmed = token.trim();
+                    if (!trimmed.isEmpty()) {
+                        browserTestExcludes.add(trimmed);
+                    }
+                }
                 invokeActionMethod(testRun, "configureAllExecutions", execRun -> {
                     TaskProvider<?> task = (TaskProvider<?>) invokeNoArg(execRun, "getExecutionTask");
                     wireWebYarnLockDependency(project, targetName, task);
                     wireWebFeatureTestToBaseRuntime(project, spec, task);
                     // The Kotlin plugin otherwise supplies the default test executable to every run.
-                    task.configure(exec -> ((RegularFileProperty) invokeNoArg(exec, "getInputFileProperty")).set(input));
+                    task.configure(exec -> {
+                        ((RegularFileProperty) invokeNoArg(exec, "getInputFileProperty")).set(input);
+                        if (task.getName().contains("Browser") && exec instanceof AbstractTestTask testTask) {
+                            TestFilter filter = testTask.getFilter();
+                            for (String pattern : browserTestExcludes) {
+                                filter.excludeTestsMatching(pattern);
+                            }
+                            filter.setFailOnNoMatchingTests(false);
+                        }
+                    });
                 });
             } else {
                 ((TaskProvider<?>) aggTask).configure(task -> {
@@ -857,7 +959,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         return "js".equals(targetName) ? "kotlinUpgradeYarnLock" : "kotlinWasmUpgradeYarnLock";
     }
 
-    private static void wireWebYarnLockDependency(Project project, String targetName, Object taskProviderObj) {
+    static void wireWebYarnLockDependency(Project project, String targetName, Object taskProviderObj) {
         TaskCollection<Task> yarnLock = project.getRootProject().getTasks().matching(
             t -> yarnUpgradeTaskName(targetName).equals(t.getName())
         );
@@ -1086,7 +1188,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         return p;
     }
 
-    private static String prop(Project project, String key, String defaultValue) {
+    static String prop(Project project, String key, String defaultValue) {
         return project.getProviders().gradleProperty(key).map(String::trim).getOrElse(defaultValue);
     }
 
@@ -1121,7 +1223,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         return false;
     }
 
-    private static void setSingleKotlinSrcDir(Object sourceSet, String relDir) {
+    static void setSingleKotlinSrcDir(Object sourceSet, String relDir) {
         SourceDirectorySet kotlinDirs = (SourceDirectorySet) invokeNoArg(sourceSet, "getKotlin");
         kotlinDirs.setSrcDirs(Collections.singletonList(relDir));
     }
@@ -1134,11 +1236,11 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
     }
 
     @SuppressWarnings("unchecked")
-    private static NamedDomainObjectContainer<Object> compilationContainer(Object target) {
+    static NamedDomainObjectContainer<Object> compilationContainer(Object target) {
         return (NamedDomainObjectContainer<Object>) invokeNoArg(target, "getCompilations");
     }
 
-    private static Object invokeNoArg(Object target, String methodName) {
+    static Object invokeNoArg(Object target, String methodName) {
         try {
             return target.getClass().getMethod(methodName).invoke(target);
         } catch (ReflectiveOperationException e) {
@@ -1146,7 +1248,7 @@ public class FeaturePartitionPlugin implements Plugin<Project> {
         }
     }
 
-    private static Object invokeOneArg(Object target, String methodName, Object arg) {
+    static Object invokeOneArg(Object target, String methodName, Object arg) {
         for (Method m : target.getClass().getMethods()) {
             if (methodName.equals(m.getName()) && m.getParameterCount() == 1 && m.getParameterTypes()[0].isInstance(arg)) {
                 try {

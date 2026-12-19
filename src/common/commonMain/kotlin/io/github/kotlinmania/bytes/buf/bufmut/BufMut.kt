@@ -9,31 +9,30 @@ import io.github.kotlinmania.bytes.buf.chain.Chain
 import io.github.kotlinmania.bytes.buf.limit.Limit
 import io.github.kotlinmania.bytes.buf.limit.new
 import io.github.kotlinmania.bytes.buf.uninitslice.UninitSlice
+import io.github.kotlinmania.bytes.buf.writer.Writer
 import io.github.kotlinmania.bytes.panicAdvance
 import io.github.kotlinmania.bytes.panicDoesNotFit
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
 import io.github.kotlinmania.rustlang.core.mem.take
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
-import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.add
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
+import io.github.kotlinmania.rustlang.core.ops.range.RangeTo
 import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.splitAtMut
 import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A trait for values that provide sequential write access to bytes.
@@ -51,8 +50,8 @@ import io.github.kotlinmania.rustlang.core.str.len
  * import bytes.BufMut
  *
  * val buf = Vec.new()
- * buf.put("hello world".encodeToByteArray())
- * check(buf == "hello world".encodeToByteArray())
+ * buf.put("hello world".encodeToByteArray().toUByteArray())
+ * check(buf == "hello world".encodeToByteArray().toUByteArray())
  * ```
  */
 public interface BufMut<SelfType> {
@@ -75,7 +74,7 @@ public interface BufMut<SelfType> {
      * val dst = MutableList(10) { 0 }
      * var buf = dst
      * val originalRemaining = buf.remainingMut()
-     * buf.put("hello".encodeToByteArray())
+     * buf.put("hello".encodeToByteArray().toUByteArray())
      * check(originalRemaining - 5 == buf.remainingMut())
      * ```
      *
@@ -89,7 +88,7 @@ public interface BufMut<SelfType> {
      *
      * `remainingMut` may return value smaller than actual available space.
      */
-    public fun remainingMut(): Int
+    public fun remainingMut(): Usize
 
     /**
      * Advance the internal cursor of the BufMut
@@ -107,17 +106,17 @@ public interface BufMut<SelfType> {
      * ```kotlin
      * import bytes.BufMut
      *
-     * val buf = Vec.withCapacity(16)
+     * val buf = Vec.withCapacity(16u.toUsize())
      * // Write some data
-     * run { val dstTmp0 = buf.chunkMut(); val srcTmp0 = ("he".encodeToByteArray()); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+     * run { val dstTmp0 = buf.chunkMut(); val copyLen0 = dstTmp0.size; val srcTmp0 = ("he".encodeToByteArray().toUByteArray()); check(0 in 0..2 && 2 <= copyLen0 && srcTmp0.size == 2 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${2 - 0})" }; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
      * buf.advanceMut(2)
      * // write more bytes
-     * run { val dstTmp1 = buf.chunkMut(); val srcTmp1 = ("llo".encodeToByteArray()); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+     * run { val dstTmp1 = buf.chunkMut(); val copyLen1 = dstTmp1.size; val srcTmp1 = ("llo".encodeToByteArray().toUByteArray()); check(0 in 0..3 && 3 <= copyLen1 && srcTmp1.size == 3 - 0) { "source slice length (${srcTmp1.size}) does not match destination slice length (${3 - 0})" }; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
      * run {
      *     buf.advanceMut(3)
      * }
-     * check(5 == buf.len())
-     * check(buf == "hello".encodeToByteArray())
+     * check(5u.toUsize() == buf.len())
+     * check(buf.asSlice() == ("hello".encodeToByteArray().toUByteArray()).asList())
      * ```
      *
      * # Panics
@@ -132,7 +131,7 @@ public interface BufMut<SelfType> {
      *
      * A call with `cnt == 0` should never panic and be a no-op.
      */
-    public fun advanceMut(cnt: Int)
+    public fun advanceMut(cnt: Usize)
 
     /**
      * Returns true if there is space in `self` for more bytes.
@@ -147,11 +146,11 @@ public interface BufMut<SelfType> {
      * val dst = MutableList(5) { 0 }
      * var buf = dst
      * check(buf.hasRemainingMut())
-     * buf.put("hello".encodeToByteArray())
+     * buf.put("hello".encodeToByteArray().toUByteArray())
      * check(!buf.hasRemainingMut())
      * ```
      */
-    public fun hasRemainingMut(): Boolean = this.remainingMut() > 0
+    public fun hasRemainingMut(): Boolean = this.remainingMut() > 0u
 
     /**
      * Returns a mutable slice starting at the current BufMut position and of
@@ -168,7 +167,7 @@ public interface BufMut<SelfType> {
      * ```kotlin
      * import bytes.BufMut
      *
-     * val buf = Vec.withCapacity(16)
+     * val buf = Vec.withCapacity(16u.toUsize())
      * run {
      *     // MaybeUninit.asMutPtr
      *     buf.chunkMut()[0 until buf.chunkMut().size].asMutPtr().write(104u.toUByte())
@@ -179,8 +178,8 @@ public interface BufMut<SelfType> {
      *     buf.chunkMut()[2 until buf.chunkMut().size].asMutPtr().write(111u.toUByte())
      *     buf.advanceMut(3)
      * }
-     * check(5 == buf.len())
-     * check(buf == "hello".encodeToByteArray())
+     * check(5u.toUsize() == buf.len())
+     * check(buf.asSlice() == ("hello".encodeToByteArray().toUByteArray()).asList())
      * ```
      *
      * # Implementer notes
@@ -207,9 +206,9 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU8(104u.toUByte())
-     * buf.put("ello".encodeToByteArray())
-     * buf.put(" world".encodeToByteArray())
-     * check(buf == "hello world".encodeToByteArray())
+     * buf.put("ello".encodeToByteArray().toUByteArray())
+     * buf.put(" world".encodeToByteArray().toUByteArray())
+     * check(buf == "hello world".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -223,8 +222,8 @@ public interface BufMut<SelfType> {
         while (src.hasRemaining()) {
             val s = src.chunk()
             val d = this.chunkMut()
-            val cnt = minOf(s.size, d.len())
-            run { val dstTmp0 = d; val srcTmp0 = ((s).subList(0, cnt)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+            val cnt = minOf(s.size.toUsize(), d.len())
+            d[RangeTo(end = cnt)].copyFromSlice(((s).subList(0, cnt.toIndex())))
             // SAFETY: We just initialized `cnt` bytes in `self`.
             this.advanceMut(cnt)
             src.advance(cnt)
@@ -243,22 +242,22 @@ public interface BufMut<SelfType> {
      * val dst = MutableList(6) { 0 }
      * run {
      *     var buf = dst
-     *     buf.putSlice("hello".encodeToByteArray())
+     *     buf.putSlice("hello".encodeToByteArray().toUByteArray())
      *     check(1 == buf.remainingMut())
      * }
-     * check("hello\u0000".encodeToByteArray() == dst)
+     * check(("hello\u0000".encodeToByteArray().toUByteArray()).contentEquals(dst))
      * ```
      */
     public fun putSlice(src: List<UByte>) {
         var src1 = src
-        if (this.remainingMut() < src1.size) {
-            panicAdvance(TryGetError(requested = src1.size, available = this.remainingMut()))
+        if (this.remainingMut() < src1.size.toUsize()) {
+            panicAdvance(TryGetError(requested = src1.size.toUsize(), available = this.remainingMut()))
         }
         while (!src1.isEmpty()) {
             val dst = this.chunkMut()
-            val cnt = minOf(src1.size, dst.len())
-            run { val dstTmp1 = dst; val srcTmp1 = ((src1).subList(0, cnt)); for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
-            src1 = ((src1).subList(cnt, (src1).size))
+            val cnt = minOf(src1.size.toUsize(), dst.len())
+            dst[RangeTo(end = cnt)].copyFromSlice(((src1).subList(0, cnt.toIndex())))
+            src1 = ((src1).subList(cnt.toIndex(), (src1).size))
             // SAFETY: We just initialized `cnt` bytes in `self`.
             this.advanceMut(cnt)
         }
@@ -280,7 +279,7 @@ public interface BufMut<SelfType> {
      *     buf.putBytes(97u.toUByte(), 4)
      *     check(2 == buf.remainingMut())
      * }
-     * check("aaaa\u0000\u0000".encodeToByteArray() == dst)
+     * check(("aaaa\u0000\u0000".encodeToByteArray().toUByteArray()).contentEquals(dst))
      * ```
      *
      * # Panics
@@ -288,16 +287,16 @@ public interface BufMut<SelfType> {
      * This function panics if there is not enough remaining capacity in
      * `self`.
      */
-    public fun putBytes(value: UByte, cnt: Int) {
+    public fun putBytes(value: UByte, cnt: Usize) {
         var cnt1 = cnt
         if (this.remainingMut() < cnt1) {
             panicAdvance(TryGetError(requested = cnt1, available = this.remainingMut()))
         }
-        while (cnt1 > 0) {
+        while (cnt1 > 0u) {
             val dst = this.chunkMut()
             val dstLen = minOf(dst.len(), cnt1)
             // SAFETY: The pointer is valid for `dstLen <= dst.len()` bytes.
-            writeBytes(dst.asMutPtr(), value, dstLen)
+            writeBytes(dst.asMutPtr(), value, dstLen, typeLayoutT = PrimitiveLayouts.U8)
             // SAFETY: We just initialized `dstLen` bytes in `self`.
             this.advanceMut(dstLen)
             cnt1 -= dstLen
@@ -316,7 +315,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU8(0x01)
-     * check(buf == "\u0001".encodeToByteArray())
+     * check(buf == "\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -341,7 +340,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI8(0x01)
-     * check(buf == "\u0001".encodeToByteArray())
+     * check(buf == "\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -366,7 +365,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU16(0x0809)
-     * check(buf == "\u0008\t".encodeToByteArray())
+     * check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -375,7 +374,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU16(n: UShort) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
     }
 
     /**
@@ -390,7 +389,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU16Le(0x0809)
-     * check(buf == "\t\u0008".encodeToByteArray())
+     * check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -399,7 +398,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU16Le(n: UShort) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
     }
 
     /**
@@ -415,9 +414,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putU16Ne(0x0809)
      * if (false) {
-     *     check(buf == "\u0008\t".encodeToByteArray())
+     *     check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\t\u0008".encodeToByteArray())
+     *     check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -427,7 +426,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU16Ne(n: UShort) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
     }
 
     /**
@@ -442,7 +441,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI16(0x0809)
-     * check(buf == "\u0008\t".encodeToByteArray())
+     * check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -451,7 +450,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI16(n: Short) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
     }
 
     /**
@@ -466,7 +465,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI16Le(0x0809)
-     * check(buf == "\t\u0008".encodeToByteArray())
+     * check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -475,7 +474,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI16Le(n: Short) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
     }
 
     /**
@@ -491,9 +490,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putI16Ne(0x0809)
      * if (false) {
-     *     check(buf == "\u0008\t".encodeToByteArray())
+     *     check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\t\u0008".encodeToByteArray())
+     *     check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -503,7 +502,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI16Ne(n: Short) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
     }
 
     /**
@@ -518,7 +517,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU32(0x0809A0A1)
-     * check(buf == "\u0008\t ¡".encodeToByteArray())
+     * check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
      * ```
      *
      * # Panics
@@ -527,7 +526,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU32(n: UInt) {
-        this.putSlice((run { val rawBits = n; ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n; ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
     }
 
     /**
@@ -542,7 +541,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU32Le(0x0809A0A1)
-     * check(buf == "¡ \t\u0008".encodeToByteArray())
+     * check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
      * ```
      *
      * # Panics
@@ -551,7 +550,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU32Le(n: UInt) {
-        this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
     }
 
     /**
@@ -567,9 +566,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putU32Ne(0x0809A0A1)
      * if (false) {
-     *     check(buf == "\u0008\t ¡".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
      * } else {
-     *     check(buf == "¡ \t\u0008".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
      * }
      * ```
      *
@@ -579,7 +578,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU32Ne(n: UInt) {
-        this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
     }
 
     /**
@@ -594,7 +593,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI32(0x0809A0A1)
-     * check(buf == "\u0008\t ¡".encodeToByteArray())
+     * check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
      * ```
      *
      * # Panics
@@ -603,7 +602,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI32(n: Int) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
     }
 
     /**
@@ -618,7 +617,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI32Le(0x0809A0A1)
-     * check(buf == "¡ \t\u0008".encodeToByteArray())
+     * check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
      * ```
      *
      * # Panics
@@ -627,7 +626,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI32Le(n: Int) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
     }
 
     /**
@@ -643,9 +642,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putI32Ne(0x0809A0A1)
      * if (false) {
-     *     check(buf == "\u0008\t ¡".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
      * } else {
-     *     check(buf == "¡ \t\u0008".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
      * }
      * ```
      *
@@ -655,7 +654,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI32Ne(n: Int) {
-        this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
     }
 
     /**
@@ -670,7 +669,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU64(0x0102030405060708)
-     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -679,7 +678,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU64(n: ULong) {
-        this.putSlice((run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
     }
 
     /**
@@ -694,7 +693,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU64Le(0x0102030405060708)
-     * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -703,7 +702,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU64Le(n: ULong) {
-        this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
     }
 
     /**
@@ -719,9 +718,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putU64Ne(0x0102030405060708)
      * if (false) {
-     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -731,7 +730,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putU64Ne(n: ULong) {
-        this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
     }
 
     /**
@@ -746,7 +745,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI64(0x0102030405060708)
-     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -755,7 +754,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI64(n: Long) {
-        this.putSlice((run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
     }
 
     /**
@@ -770,7 +769,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI64Le(0x0102030405060708)
-     * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -779,7 +778,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI64Le(n: Long) {
-        this.putSlice((run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
     }
 
     /**
@@ -795,9 +794,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putI64Ne(0x0102030405060708)
      * if (false) {
-     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -807,7 +806,7 @@ public interface BufMut<SelfType> {
      * `self`.
      */
     public fun putI64Ne(n: Long) {
-        this.putSlice((run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+        this.putSlice(run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
     }
 
     /**
@@ -822,7 +821,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU128(U128(0x102030405060708uL, 0x910111213141516uL))
-     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -846,7 +845,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putU128Le(U128(0x102030405060708uL, 0x910111213141516uL))
-     * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -871,9 +870,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putU128Ne(U128(0x102030405060708uL, 0x910111213141516uL))
      * if (false) {
-     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -898,7 +897,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI128(U128(0x102030405060708uL, 0x910111213141516uL))
-     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+     * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -922,7 +921,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putI128Le(U128(0x102030405060708uL, 0x910111213141516uL))
-     * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -947,9 +946,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putI128Ne(U128(0x102030405060708uL, 0x910111213141516uL))
      * if (false) {
-     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+     *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+     *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -974,7 +973,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putUint(0x010203, 3)
-     * check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+     * check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -982,7 +981,7 @@ public interface BufMut<SelfType> {
      * This function panics if there is not enough remaining capacity in
      * `self` or if `nbytes` is greater than 8.
      */
-    public fun putUint(n: ULong, nbytes: Int) {
+    public fun putUint(n: ULong, nbytes: Usize) {
         val start1 =
             when (val matchVal = sizeOfVal(n, typeLayoutT = PrimitiveLayouts.U64).checkedSub(nbytes)) {
                 null -> panicDoesNotFit(nbytes, sizeOfVal(n, typeLayoutT = PrimitiveLayouts.U64))
@@ -991,7 +990,7 @@ public interface BufMut<SelfType> {
                     start
                 }
             }
-        this.putSlice(((run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1 until run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
+        this.putSlice(((run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1.toIndex() until run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
     }
 
     /**
@@ -1006,7 +1005,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putUintLe(0x010203, 3)
-     * check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+     * check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -1014,11 +1013,11 @@ public interface BufMut<SelfType> {
      * This function panics if there is not enough remaining capacity in
      * `self` or if `nbytes` is greater than 8.
      */
-    public fun putUintLe(n: ULong, nbytes: Int) {
+    public fun putUintLe(n: ULong, nbytes: Usize) {
         val slice = run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }
         val slice2 =
-            when (val matchVal = slice.get(0 until nbytes)) {
-                null -> panicDoesNotFit(nbytes, slice.size)
+            when (val matchVal = run { val rRecv = slice.asList(); val rStart = 0u.toUsize(); val rEnd = nbytes; if (rStart <= rEnd && rEnd <= rRecv.size.toUsize()) rRecv.subList(rStart.toIndex(), rEnd.toIndex()) else null }) {
+                null -> panicDoesNotFit(nbytes, slice.size.toUsize())
                 else -> {
                     val slice1 = matchVal
                     slice1
@@ -1040,9 +1039,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putUintNe(0x010203, 3)
      * if (false) {
-     *     check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+     *     check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+     *     check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -1051,7 +1050,7 @@ public interface BufMut<SelfType> {
      * This function panics if there is not enough remaining capacity in
      * `self` or if `nbytes` is greater than 8.
      */
-    public fun putUintNe(n: ULong, nbytes: Int) {
+    public fun putUintNe(n: ULong, nbytes: Usize) {
         if (false) {
             this.putUint(n, nbytes)
         } else {
@@ -1071,7 +1070,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putInt(0x0504010203, 3)
-     * check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+     * check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -1079,7 +1078,7 @@ public interface BufMut<SelfType> {
      * This function panics if there is not enough remaining capacity in
      * `self` or if `nbytes` is greater than 8.
      */
-    public fun putInt(n: Long, nbytes: Int) {
+    public fun putInt(n: Long, nbytes: Usize) {
         val start1 =
             when (val matchVal = sizeOfVal(n, typeLayoutT = PrimitiveLayouts.I64).checkedSub(nbytes)) {
                 null -> panicDoesNotFit(nbytes, sizeOfVal(n, typeLayoutT = PrimitiveLayouts.I64))
@@ -1088,7 +1087,7 @@ public interface BufMut<SelfType> {
                     start
                 }
             }
-        this.putSlice(((run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1 until run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
+        this.putSlice(((run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1.toIndex() until run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
     }
 
     /**
@@ -1103,7 +1102,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putIntLe(0x0504010203, 3)
-     * check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+     * check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
@@ -1111,11 +1110,11 @@ public interface BufMut<SelfType> {
      * This function panics if there is not enough remaining capacity in
      * `self` or if `nbytes` is greater than 8.
      */
-    public fun putIntLe(n: Long, nbytes: Int) {
+    public fun putIntLe(n: Long, nbytes: Usize) {
         val slice = run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }
         val slice2 =
-            when (val matchVal = slice.get(0 until nbytes)) {
-                null -> panicDoesNotFit(nbytes, slice.size)
+            when (val matchVal = run { val rRecv = slice.asList(); val rStart = 0u.toUsize(); val rEnd = nbytes; if (rStart <= rEnd && rEnd <= rRecv.size.toUsize()) rRecv.subList(rStart.toIndex(), rEnd.toIndex()) else null }) {
+                null -> panicDoesNotFit(nbytes, slice.size.toUsize())
                 else -> {
                     val slice1 = matchVal
                     slice1
@@ -1137,9 +1136,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putIntNe(0x010203, 3)
      * if (false) {
-     *     check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+     *     check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
      * } else {
-     *     check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+     *     check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
      * }
      * ```
      *
@@ -1148,7 +1147,7 @@ public interface BufMut<SelfType> {
      * This function panics if there is not enough remaining capacity in
      * `self` or if `nbytes` is greater than 8.
      */
-    public fun putIntNe(n: Long, nbytes: Int) {
+    public fun putIntNe(n: Long, nbytes: Usize) {
         if (false) {
             this.putInt(n, nbytes)
         } else {
@@ -1169,7 +1168,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putF32(1.2f)
-     * check(buf == "?".encodeToByteArray())
+     * check(buf == ubyteArrayOf(63u.toUByte(), 153u.toUByte(), 153u.toUByte(), 154u.toUByte()))
      * ```
      *
      * # Panics
@@ -1194,7 +1193,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putF32Le(1.2f)
-     * check(buf == "?".encodeToByteArray())
+     * check(buf == ubyteArrayOf(154u.toUByte(), 153u.toUByte(), 153u.toUByte(), 63u.toUByte()))
      * ```
      *
      * # Panics
@@ -1220,9 +1219,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putF32Ne(1.2f)
      * if (false) {
-     *     check(buf == "?".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(63u.toUByte(), 153u.toUByte(), 153u.toUByte(), 154u.toUByte()))
      * } else {
-     *     check(buf == "?".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(154u.toUByte(), 153u.toUByte(), 153u.toUByte(), 63u.toUByte()))
      * }
      * ```
      *
@@ -1248,7 +1247,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putF64(1.2)
-     * check(buf == "?ó333333".encodeToByteArray())
+     * check(buf == ubyteArrayOf(63u.toUByte(), 243u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte()))
      * ```
      *
      * # Panics
@@ -1273,7 +1272,7 @@ public interface BufMut<SelfType> {
      *
      * val buf = Vec.new()
      * buf.putF64Le(1.2)
-     * check(buf == "333333ó?".encodeToByteArray())
+     * check(buf == ubyteArrayOf(51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 243u.toUByte(), 63u.toUByte()))
      * ```
      *
      * # Panics
@@ -1299,9 +1298,9 @@ public interface BufMut<SelfType> {
      * val buf = Vec.new()
      * buf.putF64Ne(1.2)
      * if (false) {
-     *     check(buf == "?ó333333".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(63u.toUByte(), 243u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte()))
      * } else {
-     *     check(buf == "333333ó?".encodeToByteArray())
+     *     check(buf == ubyteArrayOf(51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 243u.toUByte(), 63u.toUByte()))
      * }
      * ```
      *
@@ -1322,14 +1321,38 @@ public interface BufMut<SelfType> {
      * ```kotlin
      * import bytes.BufMut
      *
-     * val arr = UByteArray(128) { 0u.toUByte() }
+     * val arr = (UByteArray(128) { 0u.toUByte() }).let { array -> array.chunksExactMut((array.size + 1).toUsize()).intoRemainder() }
      * check(arr.remainingMut() == 128)
      * val dst = arr.limit(10)
      * check(dst.remainingMut() == 10)
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun limit(limit: Int): Limit<SelfType> = new((this as SelfType), limit)
+    public fun limit(limit: Usize): Limit<SelfType> = new((this as SelfType), limit)
+
+    /**
+     * Creates an adaptor which implements the `Write` trait for `self`.
+     *
+     * This function returns a new value which implements `Write` by adapting
+     * the `Write` trait functions to the `BufMut` trait functions. Given that
+     * `BufMut` operations are infallible, none of the `Write` functions will
+     * return with `Err`.
+     *
+     * # Examples
+     *
+     * ```kotlin
+     * import bytes.BufMut
+     * import io.github.kotlinmania.rustlang.core.io.write.Write
+     *
+     * val buf = Vec.new().writer()
+     * val num = buf.write("hello world".encodeToByteArray().toUByteArray()).unwrap()
+     * check(11 == num)
+     * val buf1 = buf.intoInner()
+     * check(buf1 == "hello world".encodeToByteArray().toUByteArray())
+     * ```
+     */
+    @Suppress("UNCHECKED_CAST")
+    public fun writer(): Writer<SelfType> = io.github.kotlinmania.bytes.buf.writer.new((this as SelfType))
 
     /**
      * Creates an adapter which will chain this buffer with another.
@@ -1342,26 +1365,26 @@ public interface BufMut<SelfType> {
      * ```kotlin
      * import bytes.BufMut
      *
-     * var a = UByteArray(5) { 0u.toUByte() }
-     * var b = UByteArray(6) { 0u.toUByte() }
-     * var chain = (a).chainMut(b)
-     * chain.putSlice("hello world".encodeToByteArray())
-     * check(a == "hello".encodeToByteArray())
-     * check(b == " world".encodeToByteArray())
+     * val a = UByteArray(5) { 0u.toUByte() }
+     * val b = UByteArray(6) { 0u.toUByte() }
+     * var chain = (a.chunksExactMut((a.size + 1).toUsize()).intoRemainder()).chainMut(b.chunksExactMut((b.size + 1).toUsize()).intoRemainder())
+     * chain.putSlice("hello world".encodeToByteArray().toUByteArray())
+     * check((a).contentEquals("hello".encodeToByteArray().toUByteArray()))
+     * check((b).contentEquals(" world".encodeToByteArray().toUByteArray()))
      * ```
      */
     @Suppress("UNCHECKED_CAST")
     public fun <U : BufMut<U>> chainMut(next: U): Chain<SelfType, U> = Chain.new((this as SelfType), next)
 }
 
-public fun MutableList<UByte>.remainingMut(): Int = this.size
+public fun MutableList<UByte>.remainingMut(): Usize = this.size.toUsize()
 
 public fun MutableList<UByte>.chunkMut(): UninitSlice = UninitSlice.new(this)
 
-public fun MutableList<UByte>.advanceMut(cnt: Int) {
+public fun MutableList<UByte>.advanceMut(cnt: Usize) {
     var selfMut = this
-    if (selfMut.size < cnt) {
-        panicAdvance(TryGetError(requested = cnt, available = selfMut.size))
+    if (selfMut.size.toUsize() < cnt) {
+        panicAdvance(TryGetError(requested = cnt, available = selfMut.size.toUsize()))
     }
     // Lifetime dance taken from `implementation Write for &[UByte]`.
     val (_, b) = take(selfMut, { mutableListOf() }).splitAtMut(cnt)
@@ -1369,33 +1392,33 @@ public fun MutableList<UByte>.advanceMut(cnt: Int) {
 }
 
 public fun MutableList<UByte>.putSlice(src: List<UByte>) {
-    if (this.size < src.size) {
-        panicAdvance(TryGetError(requested = src.size, available = this.size))
+    if (this.size.toUsize() < src.size.toUsize()) {
+        panicAdvance(TryGetError(requested = src.size.toUsize(), available = this.size.toUsize()))
     }
-    run { val dstTmp2 = this; val srcTmp2 = src; for (idxTmp2 in srcTmp2.indices) dstTmp2[idxTmp2] = srcTmp2[idxTmp2] }
+    run { val copyLen0 = this.size; val copyEnd0 = src.size; val srcTmp0 = src; check(0 in 0..copyEnd0 && copyEnd0 <= copyLen0 && srcTmp0.size == copyEnd0 - 0) { "source slice length (${srcTmp0.size}) does not match destination slice length (${copyEnd0 - 0})" }; for (idxTmp0 in srcTmp0.indices) this[idxTmp0] = srcTmp0[idxTmp0] }
     // SAFETY: We just initialized `src.len()` bytes.
-    this.advanceMut(src.size)
+    this.advanceMut(src.size.toUsize())
 }
 
-public fun MutableList<UByte>.putBytes(value: UByte, cnt: Int) {
-    if (this.size < cnt) {
-        panicAdvance(TryGetError(requested = cnt, available = this.size))
+public fun MutableList<UByte>.putBytes(value: UByte, cnt: Usize) {
+    if (this.size.toUsize() < cnt) {
+        panicAdvance(TryGetError(requested = cnt, available = this.size.toUsize()))
     }
     // SAFETY: We just checked that the pointer is valid for `cnt` bytes.
     run {
-        writeBytes(this.asMutPtr(), value, cnt, typeLayoutT = PrimitiveLayouts.U8)
+        withStackFrame { callFrame -> val subSlice0 = callFrame.allocMutPtr(this); try { writeBytes(subSlice0, value, cnt, typeLayoutT = PrimitiveLayouts.U8) } finally { for (subIdx0 in this.indices) this[subIdx0] = PrimitiveLayouts.U8.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U8.strideBytes) } }
         this.advanceMut(cnt)
     }
 }
 
-@kotlin.jvm.JvmName("MutableListRemainingMutOverload2") public fun MutableList<MaybeUninit<UByte>>.remainingMut(): Int = this.size
+@kotlin.jvm.JvmName("MutableListRemainingMutOverload2") public fun MutableList<MaybeUninit<UByte>>.remainingMut(): Usize = this.size.toUsize()
 
 @kotlin.jvm.JvmName("MutableListChunkMutOverload2") public fun MutableList<MaybeUninit<UByte>>.chunkMut(): UninitSlice = UninitSlice.uninit(this)
 
-@kotlin.jvm.JvmName("MutableListAdvanceMutOverload2") public fun MutableList<MaybeUninit<UByte>>.advanceMut(cnt: Int) {
+@kotlin.jvm.JvmName("MutableListAdvanceMutOverload2") public fun MutableList<MaybeUninit<UByte>>.advanceMut(cnt: Usize) {
     var selfMut = this
-    if (selfMut.size < cnt) {
-        panicAdvance(TryGetError(requested = cnt, available = selfMut.size))
+    if (selfMut.size.toUsize() < cnt) {
+        panicAdvance(TryGetError(requested = cnt, available = selfMut.size.toUsize()))
     }
     // Lifetime dance taken from `implementation Write for &[UByte]`.
     val (_, b) = take(selfMut, { mutableListOf() }).splitAtMut(cnt)
@@ -1403,33 +1426,33 @@ public fun MutableList<UByte>.putBytes(value: UByte, cnt: Int) {
 }
 
 @kotlin.jvm.JvmName("MutableListPutSliceOverload2") public fun MutableList<MaybeUninit<UByte>>.putSlice(src: List<UByte>) {
-    if (this.size < src.size) {
-        panicAdvance(TryGetError(requested = src.size, available = this.size))
+    if (this.size.toUsize() < src.size.toUsize()) {
+        panicAdvance(TryGetError(requested = src.size.toUsize(), available = this.size.toUsize()))
     }
     // SAFETY: We just checked that the pointer is valid for `src.len()` bytes.
     run {
-        copyNonoverlapping<UByte>(src.asPtr(), this.asMutPtr(), src.size, typeLayoutT = PrimitiveLayouts.U8)
-        this.advanceMut(src.size)
+        withStackFrame { callFrame -> val subSlice0 = callFrame.allocPtr(src); val subSlice1 = callFrame.allocSlice(MaybeUninit.typeLayout(PrimitiveLayouts.U8), this.size) { this[it] }.asMutPtr(); try { copyNonoverlapping(subSlice0, subSlice1, src.size.toUsize(), typeLayoutT = PrimitiveLayouts.U8) } finally { for (subIdx1 in this.indices) this[subIdx1] = MaybeUninit.typeLayout(PrimitiveLayouts.U8).readNative(subSlice1.rawAddress + subIdx1 * MaybeUninit.typeLayout(PrimitiveLayouts.U8).strideBytes) } }
+        this.advanceMut(src.size.toUsize())
     }
 }
 
-@kotlin.jvm.JvmName("MutableListPutBytesOverload2") public fun MutableList<MaybeUninit<UByte>>.putBytes(value: UByte, cnt: Int) {
-    if (this.size < cnt) {
-        panicAdvance(TryGetError(requested = cnt, available = this.size))
+@kotlin.jvm.JvmName("MutableListPutBytesOverload2") public fun MutableList<MaybeUninit<UByte>>.putBytes(value: UByte, cnt: Usize) {
+    if (this.size.toUsize() < cnt) {
+        panicAdvance(TryGetError(requested = cnt, available = this.size.toUsize()))
     }
     // SAFETY: We just checked that the pointer is valid for `cnt` bytes.
     run {
-        writeBytes((this.asMutPtr()).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, value, cnt, typeLayoutT = PrimitiveLayouts.U8)
+        withStackFrame { callFrame -> val subSlice0 = callFrame.allocSlice(MaybeUninit.typeLayout(PrimitiveLayouts.U8), this.size) { this[it] }.asMutPtr(); try { writeBytes(subSlice0, value, cnt, typeLayoutT = PrimitiveLayouts.U8) } finally { for (subIdx0 in this.indices) this[subIdx0] = MaybeUninit.typeLayout(PrimitiveLayouts.U8).readNative(subSlice0.rawAddress + subIdx0 * MaybeUninit.typeLayout(PrimitiveLayouts.U8).strideBytes) } }
         this.advanceMut(cnt)
     }
 }
 
-public fun Vec<UByte, Global>.remainingMut(): Int {
+public fun Vec<UByte, Global>.remainingMut(): Usize {
     // A vector can never have more than isize.Max bytes
-    return Int.MAX_VALUE - this.len()
+    return Isize.MAX_VALUE.toUsize() - this.len()
 }
 
-public fun Vec<UByte, Global>.advanceMut(cnt: Int) {
+public fun Vec<UByte, Global>.advanceMut(cnt: Usize) {
     val len = this.len()
     val remaining = this.capacity() - len
     if (remaining < cnt) {
@@ -1441,7 +1464,7 @@ public fun Vec<UByte, Global>.advanceMut(cnt: Int) {
 
 public fun Vec<UByte, Global>.chunkMut(): UninitSlice {
     if (this.capacity() == this.len()) {
-        this.reserve(64)
+        this.reserve(64u.toUsize())
         // Grow the vec
     }
     val cap = this.capacity()
@@ -1460,7 +1483,7 @@ public fun <T : Buf<T>> Vec<UByte, Global>.put(src: T) {
     this.reserve(src.remaining())
     while (src.hasRemaining()) {
         val s = src.chunk()
-        val l = s.size
+        val l = s.size.toUsize()
         this.extendFromSlice(s)
         src.advance(l)
     }
@@ -1470,11 +1493,23 @@ public fun Vec<UByte, Global>.putSlice(src: List<UByte>) {
     this.extendFromSlice(src)
 }
 
-public fun Vec<UByte, Global>.putBytes(value: UByte, cnt: Int) {
+public fun Vec<UByte, Global>.putBytes(value: UByte, cnt: Usize) {
     // If the addition overflows, then the `resize` will fail.
     val newLen = this.len().saturatingAdd(cnt)
     this.resize(newLen, value)
 }
+
+internal class VecUByteGlobalBufMutAdapter(
+    private val value: Vec<UByte, Global>,
+) : BufMut<VecUByteGlobalBufMutAdapter> {
+    public override fun remainingMut(): Usize = this.value.remainingMut()
+
+    public override fun advanceMut(cnt: Usize) = this.value.advanceMut(cnt)
+
+    public override fun chunkMut(): UninitSlice = this.value.chunkMut()
+}
+
+internal fun Vec<UByte, Global>.asBufMut(): VecUByteGlobalBufMutAdapter = VecUByteGlobalBufMutAdapter(this)
 
 /**
  * Returns true if there is space in `self` for more bytes.
@@ -1489,11 +1524,11 @@ public fun Vec<UByte, Global>.putBytes(value: UByte, cnt: Int) {
  * val dst = MutableList(5) { 0 }
  * var buf = dst
  * check(buf.hasRemainingMut())
- * buf.put("hello".encodeToByteArray())
+ * buf.put("hello".encodeToByteArray().toUByteArray())
  * check(!buf.hasRemainingMut())
  * ```
  */
-public fun Vec<UByte, Global>.hasRemainingMut(): Boolean = this.remainingMut() > 0
+public fun Vec<UByte, Global>.hasRemainingMut(): Boolean = this.remainingMut() > 0u
 
 /**
  * Writes an unsigned 8 bit integer to `self`.
@@ -1507,7 +1542,7 @@ public fun Vec<UByte, Global>.hasRemainingMut(): Boolean = this.remainingMut() >
  *
  * val buf = Vec.new()
  * buf.putU8(0x01)
- * check(buf == "\u0001".encodeToByteArray())
+ * check(buf == "\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1532,7 +1567,7 @@ public fun Vec<UByte, Global>.putU8(n: UByte) {
  *
  * val buf = Vec.new()
  * buf.putI8(0x01)
- * check(buf == "\u0001".encodeToByteArray())
+ * check(buf == "\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1557,7 +1592,7 @@ public fun Vec<UByte, Global>.putI8(n: Byte) {
  *
  * val buf = Vec.new()
  * buf.putU16(0x0809)
- * check(buf == "\u0008\t".encodeToByteArray())
+ * check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1566,7 +1601,7 @@ public fun Vec<UByte, Global>.putI8(n: Byte) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU16(n: UShort) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
 }
 
 /**
@@ -1581,7 +1616,7 @@ public fun Vec<UByte, Global>.putU16(n: UShort) {
  *
  * val buf = Vec.new()
  * buf.putU16Le(0x0809)
- * check(buf == "\t\u0008".encodeToByteArray())
+ * check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1590,7 +1625,7 @@ public fun Vec<UByte, Global>.putU16(n: UShort) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU16Le(n: UShort) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
 }
 
 /**
@@ -1606,9 +1641,9 @@ public fun Vec<UByte, Global>.putU16Le(n: UShort) {
  * val buf = Vec.new()
  * buf.putU16Ne(0x0809)
  * if (false) {
- *     check(buf == "\u0008\t".encodeToByteArray())
+ *     check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\t\u0008".encodeToByteArray())
+ *     check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -1618,7 +1653,7 @@ public fun Vec<UByte, Global>.putU16Le(n: UShort) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU16Ne(n: UShort) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
 }
 
 /**
@@ -1633,7 +1668,7 @@ public fun Vec<UByte, Global>.putU16Ne(n: UShort) {
  *
  * val buf = Vec.new()
  * buf.putI16(0x0809)
- * check(buf == "\u0008\t".encodeToByteArray())
+ * check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1642,7 +1677,7 @@ public fun Vec<UByte, Global>.putU16Ne(n: UShort) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI16(n: Short) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
 }
 
 /**
@@ -1657,7 +1692,7 @@ public fun Vec<UByte, Global>.putI16(n: Short) {
  *
  * val buf = Vec.new()
  * buf.putI16Le(0x0809)
- * check(buf == "\t\u0008".encodeToByteArray())
+ * check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1666,7 +1701,7 @@ public fun Vec<UByte, Global>.putI16(n: Short) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI16Le(n: Short) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
 }
 
 /**
@@ -1682,9 +1717,9 @@ public fun Vec<UByte, Global>.putI16Le(n: Short) {
  * val buf = Vec.new()
  * buf.putI16Ne(0x0809)
  * if (false) {
- *     check(buf == "\u0008\t".encodeToByteArray())
+ *     check(buf == "\u0008\t".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\t\u0008".encodeToByteArray())
+ *     check(buf == "\t\u0008".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -1694,7 +1729,7 @@ public fun Vec<UByte, Global>.putI16Le(n: Short) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI16Ne(n: Short) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }.asList())
 }
 
 /**
@@ -1709,7 +1744,7 @@ public fun Vec<UByte, Global>.putI16Ne(n: Short) {
  *
  * val buf = Vec.new()
  * buf.putU32(0x0809A0A1)
- * check(buf == "\u0008\t ¡".encodeToByteArray())
+ * check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
  * ```
  *
  * # Panics
@@ -1718,7 +1753,7 @@ public fun Vec<UByte, Global>.putI16Ne(n: Short) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU32(n: UInt) {
-    this.putSlice((run { val rawBits = n; ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n; ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
 }
 
 /**
@@ -1733,7 +1768,7 @@ public fun Vec<UByte, Global>.putU32(n: UInt) {
  *
  * val buf = Vec.new()
  * buf.putU32Le(0x0809A0A1)
- * check(buf == "¡ \t\u0008".encodeToByteArray())
+ * check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
  * ```
  *
  * # Panics
@@ -1742,7 +1777,7 @@ public fun Vec<UByte, Global>.putU32(n: UInt) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU32Le(n: UInt) {
-    this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
 }
 
 /**
@@ -1758,9 +1793,9 @@ public fun Vec<UByte, Global>.putU32Le(n: UInt) {
  * val buf = Vec.new()
  * buf.putU32Ne(0x0809A0A1)
  * if (false) {
- *     check(buf == "\u0008\t ¡".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
  * } else {
- *     check(buf == "¡ \t\u0008".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
  * }
  * ```
  *
@@ -1770,7 +1805,7 @@ public fun Vec<UByte, Global>.putU32Le(n: UInt) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU32Ne(n: UInt) {
-    this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
 }
 
 /**
@@ -1785,7 +1820,7 @@ public fun Vec<UByte, Global>.putU32Ne(n: UInt) {
  *
  * val buf = Vec.new()
  * buf.putI32(0x0809A0A1)
- * check(buf == "\u0008\t ¡".encodeToByteArray())
+ * check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
  * ```
  *
  * # Panics
@@ -1794,7 +1829,7 @@ public fun Vec<UByte, Global>.putU32Ne(n: UInt) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI32(n: Int) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
 }
 
 /**
@@ -1809,7 +1844,7 @@ public fun Vec<UByte, Global>.putI32(n: Int) {
  *
  * val buf = Vec.new()
  * buf.putI32Le(0x0809A0A1)
- * check(buf == "¡ \t\u0008".encodeToByteArray())
+ * check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
  * ```
  *
  * # Panics
@@ -1818,7 +1853,7 @@ public fun Vec<UByte, Global>.putI32(n: Int) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI32Le(n: Int) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
 }
 
 /**
@@ -1834,9 +1869,9 @@ public fun Vec<UByte, Global>.putI32Le(n: Int) {
  * val buf = Vec.new()
  * buf.putI32Ne(0x0809A0A1)
  * if (false) {
- *     check(buf == "\u0008\t ¡".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(8u.toUByte(), 9u.toUByte(), 160u.toUByte(), 161u.toUByte()))
  * } else {
- *     check(buf == "¡ \t\u0008".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(161u.toUByte(), 160u.toUByte(), 9u.toUByte(), 8u.toUByte()))
  * }
  * ```
  *
@@ -1846,7 +1881,7 @@ public fun Vec<UByte, Global>.putI32Le(n: Int) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI32Ne(n: Int) {
-    this.putSlice((run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }.asList())
 }
 
 /**
@@ -1861,7 +1896,7 @@ public fun Vec<UByte, Global>.putI32Ne(n: Int) {
  *
  * val buf = Vec.new()
  * buf.putU64(0x0102030405060708)
- * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+ * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1870,7 +1905,7 @@ public fun Vec<UByte, Global>.putI32Ne(n: Int) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU64(n: ULong) {
-    this.putSlice((run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
 }
 
 /**
@@ -1885,7 +1920,7 @@ public fun Vec<UByte, Global>.putU64(n: ULong) {
  *
  * val buf = Vec.new()
  * buf.putU64Le(0x0102030405060708)
- * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1894,7 +1929,7 @@ public fun Vec<UByte, Global>.putU64(n: ULong) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU64Le(n: ULong) {
-    this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
 }
 
 /**
@@ -1910,9 +1945,9 @@ public fun Vec<UByte, Global>.putU64Le(n: ULong) {
  * val buf = Vec.new()
  * buf.putU64Ne(0x0102030405060708)
  * if (false) {
- *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+ *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -1922,7 +1957,7 @@ public fun Vec<UByte, Global>.putU64Le(n: ULong) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putU64Ne(n: ULong) {
-    this.putSlice((run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
 }
 
 /**
@@ -1937,7 +1972,7 @@ public fun Vec<UByte, Global>.putU64Ne(n: ULong) {
  *
  * val buf = Vec.new()
  * buf.putI64(0x0102030405060708)
- * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+ * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1946,7 +1981,7 @@ public fun Vec<UByte, Global>.putU64Ne(n: ULong) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI64(n: Long) {
-    this.putSlice((run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.asList())
 }
 
 /**
@@ -1961,7 +1996,7 @@ public fun Vec<UByte, Global>.putI64(n: Long) {
  *
  * val buf = Vec.new()
  * buf.putI64Le(0x0102030405060708)
- * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ * check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -1970,7 +2005,7 @@ public fun Vec<UByte, Global>.putI64(n: Long) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI64Le(n: Long) {
-    this.putSlice((run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
 }
 
 /**
@@ -1986,9 +2021,9 @@ public fun Vec<UByte, Global>.putI64Le(n: Long) {
  * val buf = Vec.new()
  * buf.putI64Ne(0x0102030405060708)
  * if (false) {
- *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray())
+ *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ *     check(buf == "\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -1998,7 +2033,7 @@ public fun Vec<UByte, Global>.putI64Le(n: Long) {
  * `self`.
  */
 public fun Vec<UByte, Global>.putI64Ne(n: Long) {
-    this.putSlice((run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+    this.putSlice(run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }.asList())
 }
 
 /**
@@ -2013,7 +2048,7 @@ public fun Vec<UByte, Global>.putI64Ne(n: Long) {
  *
  * val buf = Vec.new()
  * buf.putU128(U128(0x102030405060708uL, 0x910111213141516uL))
- * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+ * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2037,7 +2072,7 @@ public fun Vec<UByte, Global>.putU128(n: U128) {
  *
  * val buf = Vec.new()
  * buf.putU128Le(U128(0x102030405060708uL, 0x910111213141516uL))
- * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2062,9 +2097,9 @@ public fun Vec<UByte, Global>.putU128Le(n: U128) {
  * val buf = Vec.new()
  * buf.putU128Ne(U128(0x102030405060708uL, 0x910111213141516uL))
  * if (false) {
- *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+ *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -2089,7 +2124,7 @@ public fun Vec<UByte, Global>.putU128Ne(n: U128) {
  *
  * val buf = Vec.new()
  * buf.putI128(U128(0x102030405060708uL, 0x910111213141516uL))
- * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+ * check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2113,7 +2148,7 @@ public fun Vec<UByte, Global>.putI128(n: I128) {
  *
  * val buf = Vec.new()
  * buf.putI128Le(U128(0x102030405060708uL, 0x910111213141516uL))
- * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ * check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2138,9 +2173,9 @@ public fun Vec<UByte, Global>.putI128Le(n: I128) {
  * val buf = Vec.new()
  * buf.putI128Ne(U128(0x102030405060708uL, 0x910111213141516uL))
  * if (false) {
- *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray())
+ *     check(buf == "\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\u0010\u0011\u0012\u0013\u0014\u0015\u0016".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray())
+ *     check(buf == "\u0016\u0015\u0014\u0013\u0012\u0011\u0010\t\u0008\u0007\u0006\u0005\u0004\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -2165,7 +2200,7 @@ public fun Vec<UByte, Global>.putI128Ne(n: I128) {
  *
  * val buf = Vec.new()
  * buf.putUint(0x010203, 3)
- * check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+ * check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2173,7 +2208,7 @@ public fun Vec<UByte, Global>.putI128Ne(n: I128) {
  * This function panics if there is not enough remaining capacity in
  * `self` or if `nbytes` is greater than 8.
  */
-public fun Vec<UByte, Global>.putUint(n: ULong, nbytes: Int) {
+public fun Vec<UByte, Global>.putUint(n: ULong, nbytes: Usize) {
     val start1 =
         when (val matchVal = sizeOfVal(n, typeLayoutT = PrimitiveLayouts.U64).checkedSub(nbytes)) {
             null -> panicDoesNotFit(nbytes, sizeOfVal(n, typeLayoutT = PrimitiveLayouts.U64))
@@ -2182,7 +2217,7 @@ public fun Vec<UByte, Global>.putUint(n: ULong, nbytes: Int) {
                 start
             }
         }
-    this.putSlice(((run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1 until run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
+    this.putSlice(((run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1.toIndex() until run { val rawBits = n; ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
 }
 
 /**
@@ -2197,7 +2232,7 @@ public fun Vec<UByte, Global>.putUint(n: ULong, nbytes: Int) {
  *
  * val buf = Vec.new()
  * buf.putUintLe(0x010203, 3)
- * check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+ * check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2205,11 +2240,11 @@ public fun Vec<UByte, Global>.putUint(n: ULong, nbytes: Int) {
  * This function panics if there is not enough remaining capacity in
  * `self` or if `nbytes` is greater than 8.
  */
-public fun Vec<UByte, Global>.putUintLe(n: ULong, nbytes: Int) {
+public fun Vec<UByte, Global>.putUintLe(n: ULong, nbytes: Usize) {
     val slice = run { val rawBits = n; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }
     val slice2 =
-        when (val matchVal = slice.get(0 until nbytes)) {
-            null -> panicDoesNotFit(nbytes, slice.size)
+        when (val matchVal = run { val rRecv = slice.asList(); val rStart = 0u.toUsize(); val rEnd = nbytes; if (rStart <= rEnd && rEnd <= rRecv.size.toUsize()) rRecv.subList(rStart.toIndex(), rEnd.toIndex()) else null }) {
+            null -> panicDoesNotFit(nbytes, slice.size.toUsize())
             else -> {
                 val slice1 = matchVal
                 slice1
@@ -2231,9 +2266,9 @@ public fun Vec<UByte, Global>.putUintLe(n: ULong, nbytes: Int) {
  * val buf = Vec.new()
  * buf.putUintNe(0x010203, 3)
  * if (false) {
- *     check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+ *     check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+ *     check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -2242,7 +2277,7 @@ public fun Vec<UByte, Global>.putUintLe(n: ULong, nbytes: Int) {
  * This function panics if there is not enough remaining capacity in
  * `self` or if `nbytes` is greater than 8.
  */
-public fun Vec<UByte, Global>.putUintNe(n: ULong, nbytes: Int) {
+public fun Vec<UByte, Global>.putUintNe(n: ULong, nbytes: Usize) {
     if (false) {
         this.putUint(n, nbytes)
     } else {
@@ -2262,7 +2297,7 @@ public fun Vec<UByte, Global>.putUintNe(n: ULong, nbytes: Int) {
  *
  * val buf = Vec.new()
  * buf.putInt(0x0504010203, 3)
- * check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+ * check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2270,7 +2305,7 @@ public fun Vec<UByte, Global>.putUintNe(n: ULong, nbytes: Int) {
  * This function panics if there is not enough remaining capacity in
  * `self` or if `nbytes` is greater than 8.
  */
-public fun Vec<UByte, Global>.putInt(n: Long, nbytes: Int) {
+public fun Vec<UByte, Global>.putInt(n: Long, nbytes: Usize) {
     val start1 =
         when (val matchVal = sizeOfVal(n, typeLayoutT = PrimitiveLayouts.I64).checkedSub(nbytes)) {
             null -> panicDoesNotFit(nbytes, sizeOfVal(n, typeLayoutT = PrimitiveLayouts.I64))
@@ -2279,7 +2314,7 @@ public fun Vec<UByte, Global>.putInt(n: Long, nbytes: Int) {
                 start
             }
         }
-    this.putSlice(((run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1 until run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
+    this.putSlice(((run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }).sliceArray(start1.toIndex() until run { val rawBits = n.toULong(); ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) }.size)).asList())
 }
 
 /**
@@ -2294,7 +2329,7 @@ public fun Vec<UByte, Global>.putInt(n: Long, nbytes: Int) {
  *
  * val buf = Vec.new()
  * buf.putIntLe(0x0504010203, 3)
- * check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+ * check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * ```
  *
  * # Panics
@@ -2302,11 +2337,11 @@ public fun Vec<UByte, Global>.putInt(n: Long, nbytes: Int) {
  * This function panics if there is not enough remaining capacity in
  * `self` or if `nbytes` is greater than 8.
  */
-public fun Vec<UByte, Global>.putIntLe(n: Long, nbytes: Int) {
+public fun Vec<UByte, Global>.putIntLe(n: Long, nbytes: Usize) {
     val slice = run { val rawBits = n.toULong(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }
     val slice2 =
-        when (val matchVal = slice.get(0 until nbytes)) {
-            null -> panicDoesNotFit(nbytes, slice.size)
+        when (val matchVal = run { val rRecv = slice.asList(); val rStart = 0u.toUsize(); val rEnd = nbytes; if (rStart <= rEnd && rEnd <= rRecv.size.toUsize()) rRecv.subList(rStart.toIndex(), rEnd.toIndex()) else null }) {
+            null -> panicDoesNotFit(nbytes, slice.size.toUsize())
             else -> {
                 val slice1 = matchVal
                 slice1
@@ -2328,9 +2363,9 @@ public fun Vec<UByte, Global>.putIntLe(n: Long, nbytes: Int) {
  * val buf = Vec.new()
  * buf.putIntNe(0x010203, 3)
  * if (false) {
- *     check(buf == "\u0001\u0002\u0003".encodeToByteArray())
+ *     check(buf == "\u0001\u0002\u0003".encodeToByteArray().toUByteArray())
  * } else {
- *     check(buf == "\u0003\u0002\u0001".encodeToByteArray())
+ *     check(buf == "\u0003\u0002\u0001".encodeToByteArray().toUByteArray())
  * }
  * ```
  *
@@ -2339,7 +2374,7 @@ public fun Vec<UByte, Global>.putIntLe(n: Long, nbytes: Int) {
  * This function panics if there is not enough remaining capacity in
  * `self` or if `nbytes` is greater than 8.
  */
-public fun Vec<UByte, Global>.putIntNe(n: Long, nbytes: Int) {
+public fun Vec<UByte, Global>.putIntNe(n: Long, nbytes: Usize) {
     if (false) {
         this.putInt(n, nbytes)
     } else {
@@ -2360,7 +2395,7 @@ public fun Vec<UByte, Global>.putIntNe(n: Long, nbytes: Int) {
  *
  * val buf = Vec.new()
  * buf.putF32(1.2f)
- * check(buf == "?".encodeToByteArray())
+ * check(buf == ubyteArrayOf(63u.toUByte(), 153u.toUByte(), 153u.toUByte(), 154u.toUByte()))
  * ```
  *
  * # Panics
@@ -2385,7 +2420,7 @@ public fun Vec<UByte, Global>.putF32(n: Float) {
  *
  * val buf = Vec.new()
  * buf.putF32Le(1.2f)
- * check(buf == "?".encodeToByteArray())
+ * check(buf == ubyteArrayOf(154u.toUByte(), 153u.toUByte(), 153u.toUByte(), 63u.toUByte()))
  * ```
  *
  * # Panics
@@ -2411,9 +2446,9 @@ public fun Vec<UByte, Global>.putF32Le(n: Float) {
  * val buf = Vec.new()
  * buf.putF32Ne(1.2f)
  * if (false) {
- *     check(buf == "?".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(63u.toUByte(), 153u.toUByte(), 153u.toUByte(), 154u.toUByte()))
  * } else {
- *     check(buf == "?".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(154u.toUByte(), 153u.toUByte(), 153u.toUByte(), 63u.toUByte()))
  * }
  * ```
  *
@@ -2439,7 +2474,7 @@ public fun Vec<UByte, Global>.putF32Ne(n: Float) {
  *
  * val buf = Vec.new()
  * buf.putF64(1.2)
- * check(buf == "?ó333333".encodeToByteArray())
+ * check(buf == ubyteArrayOf(63u.toUByte(), 243u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte()))
  * ```
  *
  * # Panics
@@ -2464,7 +2499,7 @@ public fun Vec<UByte, Global>.putF64(n: Double) {
  *
  * val buf = Vec.new()
  * buf.putF64Le(1.2)
- * check(buf == "333333ó?".encodeToByteArray())
+ * check(buf == ubyteArrayOf(51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 243u.toUByte(), 63u.toUByte()))
  * ```
  *
  * # Panics
@@ -2490,9 +2525,9 @@ public fun Vec<UByte, Global>.putF64Le(n: Double) {
  * val buf = Vec.new()
  * buf.putF64Ne(1.2)
  * if (false) {
- *     check(buf == "?ó333333".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(63u.toUByte(), 243u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte()))
  * } else {
- *     check(buf == "333333ó?".encodeToByteArray())
+ *     check(buf == ubyteArrayOf(51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 51u.toUByte(), 243u.toUByte(), 63u.toUByte()))
  * }
  * ```
  *
@@ -2513,13 +2548,36 @@ public fun Vec<UByte, Global>.putF64Ne(n: Double) {
  * ```kotlin
  * import bytes.BufMut
  *
- * val arr = UByteArray(128) { 0u.toUByte() }
+ * val arr = (UByteArray(128) { 0u.toUByte() }).let { array -> array.chunksExactMut((array.size + 1).toUsize()).intoRemainder() }
  * check(arr.remainingMut() == 128)
  * val dst = arr.limit(10)
  * check(dst.remainingMut() == 10)
  * ```
  */
-public fun Vec<UByte, Global>.limit(limit: Int): Limit<Vec<UByte, Global>> = new(this, limit)
+public fun Vec<UByte, Global>.limit(limit: Usize): Limit<Vec<UByte, Global>> = new(this, limit)
+
+/**
+ * Creates an adaptor which implements the `Write` trait for `self`.
+ *
+ * This function returns a new value which implements `Write` by adapting
+ * the `Write` trait functions to the `BufMut` trait functions. Given that
+ * `BufMut` operations are infallible, none of the `Write` functions will
+ * return with `Err`.
+ *
+ * # Examples
+ *
+ * ```kotlin
+ * import bytes.BufMut
+ * import io.github.kotlinmania.rustlang.core.io.write.Write
+ *
+ * val buf = Vec.new().writer()
+ * val num = buf.write("hello world".encodeToByteArray().toUByteArray()).unwrap()
+ * check(11 == num)
+ * val buf1 = buf.intoInner()
+ * check(buf1 == "hello world".encodeToByteArray().toUByteArray())
+ * ```
+ */
+public fun Vec<UByte, Global>.writer(): Writer<Vec<UByte, Global>> = io.github.kotlinmania.bytes.buf.writer.new(this)
 
 /**
  * Creates an adapter which will chain this buffer with another.
@@ -2532,12 +2590,12 @@ public fun Vec<UByte, Global>.limit(limit: Int): Limit<Vec<UByte, Global>> = new
  * ```kotlin
  * import bytes.BufMut
  *
- * var a = UByteArray(5) { 0u.toUByte() }
- * var b = UByteArray(6) { 0u.toUByte() }
- * var chain = (a).chainMut(b)
- * chain.putSlice("hello world".encodeToByteArray())
- * check(a == "hello".encodeToByteArray())
- * check(b == " world".encodeToByteArray())
+ * val a = UByteArray(5) { 0u.toUByte() }
+ * val b = UByteArray(6) { 0u.toUByte() }
+ * var chain = (a.chunksExactMut((a.size + 1).toUsize()).intoRemainder()).chainMut(b.chunksExactMut((b.size + 1).toUsize()).intoRemainder())
+ * chain.putSlice("hello world".encodeToByteArray().toUByteArray())
+ * check((a).contentEquals("hello".encodeToByteArray().toUByteArray()))
+ * check((b).contentEquals(" world".encodeToByteArray().toUByteArray()))
  * ```
  */
 public fun <U : BufMut<U>> Vec<UByte, Global>.chainMut(next: U): Chain<Vec<UByte, Global>, U> = Chain.new(this, next)

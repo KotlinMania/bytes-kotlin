@@ -6,6 +6,7 @@ import io.github.kotlinmania.bytes.abort
 import io.github.kotlinmania.bytes.buf.bufimpl.Buf
 import io.github.kotlinmania.bytes.buf.bufmut.BufMut
 import io.github.kotlinmania.bytes.buf.iter.IntoIter
+import io.github.kotlinmania.bytes.buf.iter.next
 import io.github.kotlinmania.bytes.buf.uninitslice.UninitSlice
 import io.github.kotlinmania.bytes.buf.uninitslice.fromUninitSliceMaybeUninitUByteSlice
 import io.github.kotlinmania.bytes.bytes.Bytes
@@ -16,51 +17,45 @@ import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.boxed.Box
 import io.github.kotlinmania.rustlang.alloc.boxed.fromRaw
 import io.github.kotlinmania.rustlang.alloc.boxed.intoRaw
+import io.github.kotlinmania.rustlang.alloc.boxed.new
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.alloc.vec.fromIteratorFromIterVecT
 import io.github.kotlinmania.rustlang.alloc.vec.fromRawParts
+import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.borrow.BorrowMut
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
 import io.github.kotlinmania.rustlang.core.cmp.cmp
-import io.github.kotlinmania.rustlang.core.cmp.max
-import io.github.kotlinmania.rustlang.core.cmp.min
+import io.github.kotlinmania.rustlang.core.cmp.partialCmp
 import io.github.kotlinmania.rustlang.core.convert.AsMut
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
-import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.write
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.drop
+import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
+import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.manuallydrop.ManuallyDrop
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
 import io.github.kotlinmania.rustlang.core.mem.take
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedShl
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.leadingZeros
 import io.github.kotlinmania.rustlang.core.num.saturatingSub
-import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.add
-import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.constptr.offsetFrom
-import io.github.kotlinmania.rustlang.core.ptr.constptr.sub
-import io.github.kotlinmania.rustlang.core.ptr.constptr.wrappingAdd
 import io.github.kotlinmania.rustlang.core.ptr.copy
 import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.offsetFrom
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.sub
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingAdd
@@ -69,18 +64,16 @@ import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.slice.raw.fromRawParts
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicPtr
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicUsize
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering
-import io.github.kotlinmania.rustlang.core.sync.atomic.asPtr
 import io.github.kotlinmania.rustlang.core.sync.atomic.fetchAdd
 import io.github.kotlinmania.rustlang.core.sync.atomic.fetchSub
 import io.github.kotlinmania.rustlang.core.sync.atomic.intoInner
 import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.new
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A unique reference to a contiguous slice of memory.
@@ -109,29 +102,45 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.new
  * var buf = BytesMut.withCapacity(64)
  * buf.putU8(104u.toUByte())
  * buf.putU8(101u.toUByte())
- * buf.put("llo".encodeToByteArray())
- * check(buf == "hello".encodeToByteArray())
+ * buf.put("llo".encodeToByteArray().toUByteArray())
+ * check(buf == "hello".encodeToByteArray().toUByteArray())
  * // Freeze the buffer so that it can be shared
  * val a = buf.freeze()
  * // This does not allocate, instead `b` points to the same memory.
  * val b = a.clone()
- * check(a == "hello".encodeToByteArray())
- * check(b == "hello".encodeToByteArray())
+ * check(a == "hello".encodeToByteArray().toUByteArray())
+ * check(b == "hello".encodeToByteArray().toUByteArray())
  * ```
  */
 public open class BytesMut internal constructor(
     ptrCtorArg: NonNull,
-    internal var len: Int,
-    public var cap: Int,
+    internal var len: Usize,
+    public var cap: Usize,
     dataCtorArg: MutPtr,
-) : Buf<BytesMut>, BufMut<BytesMut>, AsRef<List<UByte>>, AsMut<List<UByte>>, BorrowMut<List<UByte>>, Appendable, Iterable<UByte>, AutoCloseable {
+) : Buf<BytesMut>,
+    BufMut<BytesMut>,
+    AsRef<List<UByte>>,
+    AsMut<MutableList<UByte>>,
+    BorrowMut<List<UByte>>,
+    Appendable,
+    Iterable<UByte>,
+    AutoCloseable {
     public var ptr: NonNull = ptrCtorArg
         internal set
 
     public var data: MutPtr = dataCtorArg
         internal set
 
-    override fun iterator(): Iterator<UByte> = this.intoIter().iterator()
+    override fun iterator(): Iterator<UByte> =
+        object : AbstractIterator<UByte>() {
+            private val iter = this@BytesMut.intoIter()
+            override fun computeNext() {
+                when (val v = iter.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
+            }
+        }
 
     override fun close() {
         this.drop()
@@ -157,11 +166,11 @@ public open class BytesMut internal constructor(
      * ```kotlin
      * import bytes.BytesMut
      *
-     * val b = BytesMut.from("hello".encodeToByteArray())
-     * check(b.len() == 5)
+     * val b = BytesMut.from("hello".encodeToByteArray().toUByteArray())
+     * check(b.len() == 5u.toUsize())
      * ```
      */
-    public open fun len(): Int = this.len
+    public open fun len(): Usize = this.len
 
     /**
      * Returns true if the `BytesMut` has a length of 0.
@@ -175,7 +184,7 @@ public open class BytesMut internal constructor(
      * check(b.isEmpty())
      * ```
      */
-    public open fun isEmpty(): Boolean = this.len == 0
+    public open fun isEmpty(): Boolean = this.len == 0u.toUsize()
 
     /**
      * Returns the number of bytes the `BytesMut` can hold without reallocating.
@@ -189,7 +198,7 @@ public open class BytesMut internal constructor(
      * check(b.capacity() == 64)
      * ```
      */
-    public open fun capacity(): Int = this.cap
+    public open fun capacity(): Usize = this.cap
 
     /**
      * Converts `self` into an immutable `Bytes`.
@@ -253,26 +262,26 @@ public open class BytesMut internal constructor(
      * ```kotlin
      * import bytes.BytesMut
      *
-     * var a = BytesMut.from("hello world".encodeToByteArray())
+     * var a = BytesMut.from("hello world".encodeToByteArray().toUByteArray())
      * var b = a.splitOff(5)
      * a[0] = 106u.toUByte()
      * b[0] = 33u.toUByte()
-     * check(a == "jello".encodeToByteArray())
-     * check(b == "!world".encodeToByteArray())
+     * check(a == "jello".encodeToByteArray().toUByteArray())
+     * check(b == "!world".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
      *
      * Panics if `at> capacity`.
      */
-    public open fun splitOff(at: Int): BytesMut {
+    public open fun splitOff(at: Usize): BytesMut {
         check(at <= this.capacity()) { "split_off out of bounds: $at <= ${this.capacity()}" }
         return run {
             val other = this.shallowClone()
             // SAFETY: We've checked that `at` <= `self.capacity()` above.
             other.advanceUnchecked(at)
             this.cap = at
-            this.len = min(this.len, at)
+            this.len = minOf(this.len, at)
             other
         }
     }
@@ -295,11 +304,11 @@ public open class BytesMut internal constructor(
      * import bytes.BytesMut
      *
      * var buf = BytesMut.withCapacity(1024)
-     * buf.put("hello world".encodeToByteArray())
+     * buf.put("hello world".encodeToByteArray().toUByteArray())
      * val other = buf.split()
      * check(buf.isEmpty())
      * check(1013 == buf.capacity())
-     * check(other == "hello world".encodeToByteArray())
+     * check(other == "hello world".encodeToByteArray().toUByteArray())
      * ```
      */
     public open fun split(): BytesMut {
@@ -321,19 +330,19 @@ public open class BytesMut internal constructor(
      * ```kotlin
      * import bytes.BytesMut
      *
-     * var a = BytesMut.from("hello world".encodeToByteArray())
+     * var a = BytesMut.from("hello world".encodeToByteArray().toUByteArray())
      * var b = a.splitTo(5)
      * a[0] = 33u.toUByte()
      * b[0] = 106u.toUByte()
-     * check(a == "!world".encodeToByteArray())
-     * check(b == "jello".encodeToByteArray())
+     * check(a == "!world".encodeToByteArray().toUByteArray())
+     * check(b == "jello".encodeToByteArray().toUByteArray())
      * ```
      *
      * # Panics
      *
      * Panics if `at> len`.
      */
-    public open fun splitTo(at: Int): BytesMut {
+    public open fun splitTo(at: Usize): BytesMut {
         check(at <= this.len()) { "split_to out of bounds: $at <= ${this.len()}" }
         return run {
             val other = this.shallowClone()
@@ -363,12 +372,12 @@ public open class BytesMut internal constructor(
      * ```kotlin
      * import bytes.BytesMut
      *
-     * var buf = BytesMut.from("hello world".encodeToByteArray())
+     * var buf = BytesMut.from("hello world".encodeToByteArray().toUByteArray())
      * buf.truncate(5)
-     * check(buf == "hello".encodeToByteArray())
+     * check(buf == "hello".encodeToByteArray().toUByteArray())
      * ```
      */
-    public open fun truncate(len: Int) {
+    public open fun truncate(len: Usize) {
         if (len <= this.len()) {
             // SAFETY: Shrinking the buffer cannot expose uninitialized bytes.
             this.setLen(len)
@@ -383,14 +392,14 @@ public open class BytesMut internal constructor(
      * ```kotlin
      * import bytes.BytesMut
      *
-     * var buf = BytesMut.from("hello world".encodeToByteArray())
+     * var buf = BytesMut.from("hello world".encodeToByteArray().toUByteArray())
      * buf.clear()
      * check(buf.isEmpty())
      * ```
      */
     public open fun clear() {
         // SAFETY: Setting the length to zero cannot expose uninitialized bytes.
-        this.setLen(0)
+        this.setLen(0u.toUsize())
     }
 
     /**
@@ -414,29 +423,31 @@ public open class BytesMut internal constructor(
      * check(buf == listOf(0x1, 0x1, 0x3, 0x3))
      * ```
      */
-    public open fun resize(newLen: Int, value: UByte) {
-        val additional1 =
-            when (val matchVal = newLen.checkedSub(this.len())) {
-                null -> {
-                    this.truncate(newLen)
-                    return
+    public open fun resize(newLen: Usize, value: UByte) {
+        withStackFrame { stackFrame ->
+            val additional1 =
+                when (val matchVal = newLen.checkedSub(this.len())) {
+                    null -> {
+                        this.truncate(newLen)
+                        return
+                    }
+                    else -> {
+                        val additional = matchVal
+                        additional
+                    }
                 }
-                else -> {
-                    val additional = matchVal
-                    additional
-                }
+            if (additional1 == 0u.toUsize()) {
+                return
             }
-        if (additional1 == 0) {
-            return
+            this.reserve(additional1)
+            val dst = stackFrame.allocSlice(MaybeUninit.typeLayout(PrimitiveLayouts.U8), this.spareCapacityMut().size) { this.spareCapacityMut()[it] }.asMutPtr()
+            // SAFETY: `spareCapacityMut` returns a valid, properly aligned pointer and we've
+            // reserved enough space to write `additional` bytes.
+            run { val subSlice0 = dst; try { writeBytes(subSlice0, value, additional1, typeLayoutT = NativeHandleTypeLayout<MaybeUninit<UByte>>()) } finally { for (subIdx0 in this.spareCapacityMut().indices) this.spareCapacityMut()[subIdx0] = MaybeUninit.typeLayout(PrimitiveLayouts.U8).readNative(subSlice0.rawAddress + subIdx0 * MaybeUninit.typeLayout(PrimitiveLayouts.U8).strideBytes) } }
+            // SAFETY: There are at least `newLen` initialized bytes in the buffer so no
+            // uninitialized bytes are being exposed.
+            this.setLen(newLen)
         }
-        this.reserve(additional1)
-        val dst = this.spareCapacityMut().asMutPtr()
-        // SAFETY: `spareCapacityMut` returns a valid, properly aligned pointer and we've
-        // reserved enough space to write `additional` bytes.
-        writeBytes(dst, value, additional1, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<UByte>>())
-        // SAFETY: There are at least `newLen` initialized bytes in the buffer so no
-        // uninitialized bytes are being exposed.
-        this.setLen(newLen)
     }
 
     /**
@@ -451,18 +462,18 @@ public open class BytesMut internal constructor(
      * ```kotlin
      * import bytes.BytesMut
      *
-     * var b = BytesMut.from("hello world".encodeToByteArray())
+     * var b = BytesMut.from("hello world".encodeToByteArray().toUByteArray())
      * run {
      *     b.setLen(5)
      * }
-     * check(b == "hello".encodeToByteArray())
+     * check(b == "hello".encodeToByteArray().toUByteArray())
      * run {
      *     b.setLen(11)
      * }
-     * check(b == "hello world".encodeToByteArray())
+     * check(b == "hello world".encodeToByteArray().toUByteArray())
      * ```
      */
-    public open fun setLen(len: Int) {
+    public open fun setLen(len: Usize) {
         check(len <= this.cap) { "set_len out of bounds" }
         this.len = len
     }
@@ -497,7 +508,7 @@ public open class BytesMut internal constructor(
      * ```kotlin
      * import bytes.BytesMut
      *
-     * var buf = BytesMut.from("hello".encodeToByteArray())
+     * var buf = BytesMut.from("hello".encodeToByteArray().toUByteArray())
      * buf.reserve(64)
      * check(buf.capacity() >= 69)
      * ```
@@ -522,9 +533,9 @@ public open class BytesMut internal constructor(
      *
      * # Panics
      *
-     * Panics if the new capacity overflows `Int`.
+     * Panics if the new capacity overflows `Usize`.
      */
-    public open fun reserve(additional: Int) {
+    public open fun reserve(additional: Usize) {
         val len = this.len()
         val rem = this.capacity() - len
         if (additional <= rem) {
@@ -538,7 +549,7 @@ public open class BytesMut internal constructor(
 
     // In separate function to allow the short-circuits in `reserve` and `tryReclaim` to
     // be inline-able. Significantly helps performance. Returns false if it did not succeed.
-    public open fun reserveInner(additional: Int, allocate: Boolean): Boolean {
+    public open fun reserveInner(additional: Usize, allocate: Boolean): Boolean {
         val len = this.len()
         val kind = this.kind()
         if (kind == KIND_VEC) {
@@ -571,11 +582,11 @@ public open class BytesMut internal constructor(
                     //
                     // Just move the pointer back to the start after copying
                     // data back.
-                    val basePtr = this.ptr.asPtr().sub(off)
+                    val basePtr = this.ptr.asPtr().sub(off, PrimitiveLayouts.U8)
                     // Since `off >= self.len()`, the two regions don't overlap.
-                    copyNonoverlapping<UByte>((this.ptr.asPtr()).asConstPtr(), basePtr, this.len, typeLayoutT = PrimitiveLayouts.U8)
+                    copyNonoverlapping((this.ptr.asPtr()).asConstPtr(), basePtr, this.len, typeLayoutT = PrimitiveLayouts.U8)
                     this.ptr = vptr(basePtr)
-                    this.setVecPos(0)
+                    this.setVecPos(0u.toUsize())
                     // Length stays constant, but since we moved backwards we
                     // can gain capacity back.
                     this.cap += off
@@ -588,9 +599,9 @@ public open class BytesMut internal constructor(
                     val v = ManuallyDrop.new(rebuildVec(this.ptr.asPtr(), this.len, this.cap, off))
                     v.deref().reserve(additional)
                     // Update the info
-                    this.ptr = vptr(v.asMutPtr().add(off))
-                    this.cap = v.capacity() - off
-                    check(this.len == v.len() - off)
+                    this.ptr = vptr(v.deref().asMutPtr().add(off))
+                    this.cap = v.deref().capacity() - off
+                    check(this.len == v.deref().len() - off)
                 }
                 return true
             }
@@ -609,7 +620,9 @@ public open class BytesMut internal constructor(
                         val newCap = matchVal
                         newCap
                     }
-                    !allocate -> { return false }
+                    !allocate -> {
+                        return false
+                    }
                     else -> error("overflow")
                 }
             }
@@ -620,7 +633,7 @@ public open class BytesMut internal constructor(
             val v1 = rustDerefPtr<Shared>(shared).vec
             val vCapacity = v1.capacity()
             val ptr = v1.asMutPtr()
-            val offset = this.ptr.asPtr().offsetFrom((ptr).asConstPtr())
+            val offset = this.ptr.asPtr().offsetFrom((ptr).asConstPtr(), PrimitiveLayouts.U8).toUsize()
             val newCapPlusOffset1 =
                 run {
                     val matchVal1 = newCap1.checkedAdd(offset)
@@ -629,7 +642,9 @@ public open class BytesMut internal constructor(
                             val newCapPlusOffset = matchVal1
                             newCapPlusOffset
                         }
-                        !allocate -> { return false }
+                        !allocate -> {
+                            return false
+                        }
                         else -> error("overflow")
                     }
                 }
@@ -642,7 +657,7 @@ public open class BytesMut internal constructor(
                 // The capacity is sufficient, and copying is not too much
                 // overhead: reclaim the buffer!
                 // `offset >= len` means: no overlap
-                copyNonoverlapping<UByte>((this.ptr.asPtr()).asConstPtr(), ptr, len, typeLayoutT = PrimitiveLayouts.U8)
+                copyNonoverlapping((this.ptr.asPtr()).asConstPtr(), ptr, len, typeLayoutT = PrimitiveLayouts.U8)
                 this.ptr = vptr(ptr)
                 this.cap = v1.capacity()
             } else {
@@ -663,7 +678,7 @@ public open class BytesMut internal constructor(
                 // buffer capacity could be below `originalCapacity`, so do a
                 // check.
                 val double = (v1.capacity().checkedShl(1u) ?: newCap1)
-                newCap1 = max(double, newCap1)
+                newCap1 = maxOf(double, newCap1)
                 // No space - allocate more
                 //
                 // The length field of `Shared.vec` is not used by the `BytesMut`;
@@ -686,20 +701,20 @@ public open class BytesMut internal constructor(
         }
         val originalCapacityRepr = rustDerefPtr<Shared>(shared).originalCapacityRepr
         val originalCapacity = originalCapacityFromRepr(originalCapacityRepr)
-        newCap1 = max(newCap1, originalCapacity)
+        newCap1 = maxOf(newCap1, originalCapacity)
         // Create a new vector to store the data
-        val v2 = ManuallyDrop.new(Vec.withCapacity(newCap1))
+        val v2 = ManuallyDrop.new(Vec.withCapacity<UByte>(newCap1, PrimitiveLayouts.U8))
         // Copy the bytes
         v2.deref().extendFromSlice(this.asRef())
         // Release the shared handle. This must be done *after* the bytes are
         // copied.
         releaseShared(shared)
         // Update self
-        val data = (originalCapacityRepr shl ORIGINAL_CAPACITY_OFFSET) or KIND_VEC
+        val data = (originalCapacityRepr shl ORIGINAL_CAPACITY_OFFSET.toInt()) or KIND_VEC
         this.data = invalidPtr(data)
-        this.ptr = vptr(v2.asMutPtr())
-        this.cap = v2.capacity()
-        check(this.len == v2.len())
+        this.ptr = vptr(v2.deref().asMutPtr())
+        this.cap = v2.deref().capacity()
+        check(this.len == v2.deref().len())
         return true
     }
 
@@ -730,7 +745,7 @@ public open class BytesMut internal constructor(
      * var buf = BytesMut.withCapacity(64)
      * check(true == buf.tryReclaim(64))
      * check(64 == buf.capacity())
-     * buf.extendFromSlice("abcd".encodeToByteArray())
+     * buf.extendFromSlice("abcd".encodeToByteArray().toUByteArray())
      * var split = buf.split()
      * check(60 == buf.capacity())
      * check(4 == split.capacity())
@@ -748,7 +763,7 @@ public open class BytesMut internal constructor(
      * check(64 == split.capacity())
      * ```
      */
-    public open fun tryReclaim(additional: Int): Boolean {
+    public open fun tryReclaim(additional: Usize): Boolean {
         val len = this.len()
         val rem = this.capacity() - len
         if (additional <= rem) {
@@ -771,19 +786,19 @@ public open class BytesMut internal constructor(
      * import bytes.BytesMut
      *
      * var buf = BytesMut.withCapacity(0)
-     * buf.extendFromSlice("aaabbb".encodeToByteArray())
-     * buf.extendFromSlice("cccddd".encodeToByteArray())
-     * check("aaabbbcccddd".encodeToByteArray() == buf)
+     * buf.extendFromSlice("aaabbb".encodeToByteArray().toUByteArray())
+     * buf.extendFromSlice("cccddd".encodeToByteArray().toUByteArray())
+     * check("aaabbbcccddd".encodeToByteArray().toUByteArray() == buf)
      * ```
      */
     public open fun extendFromSlice(extend: List<UByte>) {
-        val cnt = extend.size
+        val cnt = extend.size.toUsize()
         this.reserve(cnt)
         run {
             val dst = this.spareCapacityMut()
             // Reserved above
-            check(dst.size >= cnt)
-            copyNonoverlapping<UByte>(extend.asPtr(), dst.asMutPtr(), cnt, typeLayoutT = PrimitiveLayouts.U8)
+            check(dst.size.toUsize() >= cnt)
+            withStackFrame { callFrame -> val subSlice0 = callFrame.allocPtr(extend); val subSlice1 = callFrame.allocSlice(MaybeUninit.typeLayout(PrimitiveLayouts.U8), dst.size) { dst[it] }.asMutPtr(); try { copyNonoverlapping(subSlice0, subSlice1, cnt, typeLayoutT = PrimitiveLayouts.U8) } finally { for (subIdx1 in dst.indices) dst[subIdx1] = MaybeUninit.typeLayout(PrimitiveLayouts.U8).readNative(subSlice1.rawAddress + subIdx1 * MaybeUninit.typeLayout(PrimitiveLayouts.U8).strideBytes) } }
         }
         run {
             this.advanceMut(cnt)
@@ -806,32 +821,37 @@ public open class BytesMut internal constructor(
      * import bytes.BytesMut
      *
      * var buf = BytesMut.withCapacity(64)
-     * buf.extendFromSlice("aaabbbcccddd".encodeToByteArray())
+     * buf.extendFromSlice("aaabbbcccddd".encodeToByteArray().toUByteArray())
      * val split = buf.splitOff(6)
-     * check("aaabbb".encodeToByteArray() == buf)
-     * check("cccddd".encodeToByteArray() == split)
+     * check("aaabbb".encodeToByteArray().toUByteArray() == buf)
+     * check("cccddd".encodeToByteArray().toUByteArray() == split)
      * buf.unsplit(split)
-     * check("aaabbbcccddd".encodeToByteArray() == buf)
+     * check("aaabbbcccddd".encodeToByteArray().toUByteArray() == buf)
      * ```
      */
     public open fun unsplit(other: BytesMut) {
-        var selfMut = this
-        if (selfMut.isEmpty()) {
-            selfMut = other
+        if (this.isEmpty()) {
+            run {
+                val nextSelf = other
+                this.ptr = nextSelf.ptr
+                this.len = nextSelf.len
+                this.cap = nextSelf.cap
+                this.data = nextSelf.data
+            }
             return
         }
-        when (val matchVal = selfMut.tryUnsplit(other)) {
+        when (val matchVal = this.tryUnsplit(other)) {
             is Result.Err -> {
                 val other1 = matchVal.errValue()
-                selfMut.extendFromSlice(other1.asRef())
+                this.extendFromSlice(other1.asRef())
             }
             else -> {}
         }
     }
 
-    public open fun asSlice(): List<UByte> = Slice.fromRawParts(this.ptr.asPtr(), this.len)
+    public open fun asSlice(): List<UByte> = linearSliceView(this.ptr.asPtr(), this.len, PrimitiveLayouts.U8)
 
-    public open fun asSliceMut(): MutableList<UByte> = Slice.fromRawPartsMut(this.ptr.asPtr(), this.len)
+    public open fun asSliceMut(): MutableList<UByte> = linearMutSliceView(this.ptr.asPtr(), this.len, PrimitiveLayouts.U8)
 
     /**
      * Advance the buffer without bounds checking.
@@ -840,10 +860,10 @@ public open class BytesMut internal constructor(
      *
      * The caller must ensure that `count` <= `self.cap`.
      */
-    public open fun advanceUnchecked(count: Int) {
+    public open fun advanceUnchecked(count: Usize) {
         // Setting the start to 0 is a no-op, so return early if this is the
         // case.
-        if (count == 0) {
+        if (count == 0u.toUsize()) {
             return
         }
         check(count <= this.cap) { "internal: set_start out of bounds" }
@@ -861,23 +881,23 @@ public open class BytesMut internal constructor(
                 // on 64 bit systems and will only happen on 32 bit systems
                 // when shifting past 134,217,727 bytes. As such, we don't
                 // worry too much about performance here.
-                this.promoteToShared(1)
+                this.promoteToShared(1u.toUsize())
             }
         }
         // Updating the start of the view is setting `ptr` to point to the
         // new start and updating the `len` field to reflect the new length
         // of the view.
-        this.ptr = vptr(this.ptr.asPtr().add(count))
+        this.ptr = vptr(this.ptr.asPtr().add(count, PrimitiveLayouts.U8))
         this.len = this.len.saturatingSub(count)
         this.cap -= count
     }
 
     public open fun tryUnsplit(other: BytesMut): Result<Unit, BytesMut> {
-        if (other.capacity() == 0) {
+        if (other.capacity() == 0u.toUsize()) {
             return Result.Ok<Unit, BytesMut>(Unit)
         }
-        val ptr = this.ptr.asPtr().add(this.len)
-        return if (ptr == other.ptr.asPtr() && this.kind() == KIND_ARC && other.kind() == KIND_ARC && ((this.data).rawAddress.toULong() == (other.data).rawAddress.toULong())) {
+        val ptr = this.ptr.asPtr().add(this.len, PrimitiveLayouts.U8)
+        return if (((ptr).rawAddress.toULong() == (other.ptr.asPtr()).rawAddress.toULong()) && this.kind() == KIND_ARC && other.kind() == KIND_ARC && ((this.data).rawAddress.toULong() == (other.data).rawAddress.toULong())) {
             // Contiguous blocks, just combine directly
             this.len += other.len
             this.cap += other.cap
@@ -887,15 +907,15 @@ public open class BytesMut internal constructor(
         }
     }
 
-    public open fun kind(): Int = this.data.rawAddress.toInt() and KIND_MASK
+    public open fun kind(): Usize = this.data.rawAddress.toUsize() and KIND_MASK
 
-    public open fun promoteToShared(refCnt: Int) {
+    public open fun promoteToShared(refCnt: Usize) {
         check(this.kind() == KIND_VEC)
-        check(refCnt == 1 || refCnt == 2)
-        val originalCapacityRepr = (this.data.rawAddress.toInt() and ORIGINAL_CAPACITY_MASK) shr ORIGINAL_CAPACITY_OFFSET
+        check(refCnt == 1u.toUsize() || refCnt == 2u.toUsize())
+        val originalCapacityRepr = (this.data.rawAddress.toUsize() and ORIGINAL_CAPACITY_MASK) shr ORIGINAL_CAPACITY_OFFSET.toInt()
         // The vec offset cannot be concurrently mutated, so there
         // should be no danger reading it.
-        val off = (this.data.rawAddress.toInt()) shr VEC_POS_OFFSET
+        val off = (this.data.rawAddress.toUsize()) shr VEC_POS_OFFSET.toInt()
         // First, allocate a new `Shared` instance containing the
         // `Vec` fields. It's important to note that `ptr`, `len`,
         // and `cap` cannot be mutated without having `self`.
@@ -904,10 +924,10 @@ public open class BytesMut internal constructor(
         // `Arc`, those three fields still are the components of the
         // vector.
         val shared = Shared(vec = rebuildVec(this.ptr.asPtr(), this.len, this.cap, off), originalCapacityRepr = originalCapacityRepr, refCount = AtomicUsize.new(refCnt))
-        val shared1 = Box.intoRaw(Box.new(shared))
+        val shared1 = Box.intoRaw(Box.new(shared, NativeHandleTypeLayout<Shared>()))
         // The pointer should be aligned, so this assert should
         // always succeed.
-        check(shared1.toInt() and KIND_MASK == KIND_ARC)
+        check(shared1.rawAddress.toUsize() and KIND_MASK == KIND_ARC)
         this.data = shared1
     }
 
@@ -924,19 +944,19 @@ public open class BytesMut internal constructor(
             incrementShared(this.data)
             read<BytesMut>(NonNull.from(this).asPtr().asConstPtr())
         } else {
-            this.promoteToShared(2)
+            this.promoteToShared(2u.toUsize())
             read<BytesMut>(NonNull.from(this).asPtr().asConstPtr())
         }
 
-    public open fun getVecPos(): Int {
+    public open fun getVecPos(): Usize {
         check(this.kind() == KIND_VEC)
-        return this.data.rawAddress.toInt() shr VEC_POS_OFFSET
+        return this.data.rawAddress.toUsize() shr VEC_POS_OFFSET.toInt()
     }
 
-    public open fun setVecPos(pos: Int) {
+    public open fun setVecPos(pos: Usize) {
         check(this.kind() == KIND_VEC)
         check(pos <= MAX_VEC_POS)
-        this.data = invalidPtr((pos shl VEC_POS_OFFSET) or (this.data.rawAddress.toInt() and NOT_VEC_POS_MASK))
+        this.data = invalidPtr((pos shl VEC_POS_OFFSET.toInt()) or (this.data.rawAddress.toUsize() and NOT_VEC_POS_MASK))
     }
 
     /**
@@ -969,9 +989,9 @@ public open class BytesMut internal constructor(
      */
     public open fun spareCapacityMut(): MutableList<MaybeUninit<UByte>> =
         run {
-            val ptr = this.ptr.asPtr().add(this.len)
+            val ptr = this.ptr.asPtr().add(this.len, PrimitiveLayouts.U8)
             val len = this.cap - this.len
-            Slice.fromRawPartsMut(ptr.cast(), len)
+            linearMutSliceView(ptr.cast(), len, NativeHandleTypeLayout<MaybeUninit<UByte>>())
         }
 
     public open fun drop() {
@@ -987,11 +1007,11 @@ public open class BytesMut internal constructor(
         }
     }
 
-    public override fun remaining(): Int = this.len()
+    public override fun remaining(): Usize = this.len()
 
     public override fun chunk(): List<UByte> = this.asSlice()
 
-    public override fun advance(cnt: Int) {
+    public override fun advance(cnt: Usize) {
         check(cnt <= this.remaining()) { "cannot advance past `remaining`: $cnt <= ${this.remaining()}" }
         run {
             // SAFETY: We've checked that `cnt` <= `self.remaining()` and we know that
@@ -1000,14 +1020,14 @@ public open class BytesMut internal constructor(
         }
     }
 
-    public override fun copyToBytes(len: Int): Bytes = this.splitTo(len).freeze()
+    public override fun copyToBytes(len: Usize): Bytes = this.splitTo(len).freeze()
 
-    public override fun remainingMut(): Int {
+    public override fun remainingMut(): Usize {
         // Max allocation size is isize.Max.
-        return Int.MAX_VALUE - this.len()
+        return Isize.MAX_VALUE.toUsize() - this.len()
     }
 
-    public override fun advanceMut(cnt: Int) {
+    public override fun advanceMut(cnt: Usize) {
         val remaining = this.cap - this.len()
         if (cnt > remaining) {
             panicAdvance(TryGetError(requested = cnt, available = remaining))
@@ -1018,7 +1038,7 @@ public open class BytesMut internal constructor(
 
     public override fun chunkMut(): UninitSlice {
         if (this.capacity() == this.len()) {
-            this.reserve(64)
+            this.reserve(64u.toUsize())
         }
         return fromUninitSliceMaybeUninitUByteSlice(this.spareCapacityMut())
     }
@@ -1026,31 +1046,36 @@ public open class BytesMut internal constructor(
     // Specialize these methods so they can skip checking `remainingMut`
     // and `advanceMut`.
     public override fun <T : Buf<T>> put(src: T) {
-        var selfMut = this
         if (!src.hasRemaining()) {
             // prevent calling `copyToBytes`->`put`->`copyToBytes` infintely when src is empty
             return
-        } else if (selfMut.capacity() == 0) {
+        } else if (this.capacity() == 0u.toUsize()) {
             // When capacity is zero, try reusing allocation of `src`.
             val srcCopy = src.copyToBytes(src.remaining())
             drop(src)
             run {
                 val matchVal = srcCopy.tryIntoMut()
-                when (matchVal) { is Result.Ok -> {
+                when (matchVal) { is Result.Ok<*, *> -> {
                     val bytesMut = matchVal.okValue()
-                    selfMut = bytesMut
-                }; is Result.Err -> {
+                    run {
+                        val nextSelf = bytesMut
+                        this.ptr = nextSelf.ptr
+                        this.len = nextSelf.len
+                        this.cap = nextSelf.cap
+                        this.data = nextSelf.data
+                    }
+                }; is Result.Err<*, *> -> {
                     val bytes = matchVal.errValue()
-                    selfMut.extendFromSlice(bytes.deref())
+                    this.extendFromSlice(bytes.deref())
                 } }
             }
         } else {
             // In case the src isn't contiguous, reserve upfront.
-            selfMut.reserve(src.remaining())
+            this.reserve(src.remaining())
             while (src.hasRemaining()) {
                 val s = src.chunk()
-                val l = s.size
-                selfMut.extendFromSlice(s)
+                val l = s.size.toUsize()
+                this.extendFromSlice(s)
                 src.advance(l)
             }
         }
@@ -1060,13 +1085,13 @@ public open class BytesMut internal constructor(
         this.extendFromSlice(src)
     }
 
-    public override fun putBytes(value: UByte, cnt: Int) {
+    public override fun putBytes(value: UByte, cnt: Usize) {
         this.reserve(cnt)
         run {
             val dst = this.spareCapacityMut()
             // Reserved above
-            check(dst.size >= cnt)
-            writeBytes(dst.asMutPtr(), value, cnt, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<UByte>>())
+            check(dst.size.toUsize() >= cnt)
+            withStackFrame { callFrame -> val subSlice0 = callFrame.allocSlice(MaybeUninit.typeLayout(PrimitiveLayouts.U8), dst.size) { dst[it] }.asMutPtr(); try { writeBytes(subSlice0, value, cnt, typeLayoutT = NativeHandleTypeLayout<MaybeUninit<UByte>>()) } finally { for (subIdx0 in dst.indices) dst[subIdx0] = MaybeUninit.typeLayout(PrimitiveLayouts.U8).readNative(subSlice0.rawAddress + subIdx0 * MaybeUninit.typeLayout(PrimitiveLayouts.U8).strideBytes) } }
             this.advanceMut(cnt)
         }
     }
@@ -1092,19 +1117,19 @@ public open class BytesMut internal constructor(
         return state
     }
 
-    public open fun borrow(): List<UByte> = this.asRef()
+    public override fun borrow(): List<UByte> = this.asRef()
 
     public override fun borrowMut(): MutableList<UByte> = this.asMut()
 
-    public open fun writeStr(s: String): Result<Unit, Error> =
-        if (this.remainingMut() >= s.length) {
+    public open fun writeStr(s: String): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        if (this.remainingMut() >= s.length.toUsize()) {
             this.putSlice(s.encodeToByteArray().map { it.toUByte() })
-            Result.Ok<Unit, Error>(Unit)
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
         } else {
-            Result.Err<Unit, Error>(Error())
+            Result.Err<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(io.github.kotlinmania.rustlang.core.fmt.Error())
         }
 
-    public open fun writeFmt(args: Arguments): Result<Unit, Error> = write(this, args)
+    public open fun writeFmt(args: Arguments): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = write(this, args)
 
     public open fun clone(): BytesMut = BytesMut.from(this.deref())
 
@@ -1112,7 +1137,7 @@ public open class BytesMut internal constructor(
 
     public open fun <T> extend(iter: T) where T : Iterable<UByte> {
         val iter1 = iter.iterator()
-        val (lower, _) = Pair(0, null)
+        val (lower, _) = Pair(Usize.ZERO, null)
         this.reserve(lower)
         // Note: optimize
         // 1. If self.kind() == KIND_VEC, use Vec.extend
@@ -1122,7 +1147,7 @@ public open class BytesMut internal constructor(
     }
 
     public open fun <T> extendUByte(iter: T) where T : Iterable<UByte> {
-        this.extend(Iterable { iter })
+        this.extend(iter)
     }
 
     public open fun <T> extendBytes(iter: T) where T : Iterable<Bytes> {
@@ -1144,31 +1169,65 @@ public open class BytesMut internal constructor(
 
     public open fun partialCmp(other: String): io.github.kotlinmania.rustlang.core.cmp.Ordering? = this.deref().partialCmp(other.encodeToByteArray().map { it.toUByte() })
 
-    public open fun eq(other: Vec<UByte, Global>): Boolean = this == (other).asSlice()
+    public open fun eq(other: Vec<UByte, Global>): Boolean = this.deref() == (other).asSlice()
 
     public open fun partialCmp(other: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.cmp.Ordering? = this.deref().partialCmp((other).asSlice())
 
-    public open fun eq(other: RustAllocString): Boolean = this == other
+    public open fun eq(other: RustAllocString): Boolean = this.eq(other)
 
     public open fun partialCmp(other: RustAllocString): io.github.kotlinmania.rustlang.core.cmp.Ordering? = this.deref().partialCmp(other.asBytes())
 
-    public open fun eq(other: Bytes): Boolean = other == this
+    public open fun eq(other: Bytes): Boolean = other.deref() == this.deref()
 
-    public open operator fun compareTo(other: BytesMut): Int = when (this.cmp(other)) { io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1; io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1; io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal -> 0 }
+    public open operator fun compareTo(other: BytesMut): Int =
+        when (this.cmp(other)) {
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal -> 0
+        }
 
-    public open operator fun compareTo(other: List<UByte>): Int = when (this.partialCmp(other)) { io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1; io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1; else -> 0 }
+    public open operator fun compareTo(other: List<UByte>): Int =
+        when (this.partialCmp(other)) {
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1
+            else -> 0
+        }
 
-    public open operator fun compareTo(other: String): Int = when (this.partialCmp(other)) { io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1; io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1; else -> 0 }
+    public open operator fun compareTo(other: String): Int =
+        when (this.partialCmp(other)) {
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1
+            else -> 0
+        }
 
-    public open operator fun compareTo(other: Vec<UByte, Global>): Int = when (this.partialCmp(other)) { io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1; io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1; else -> 0 }
+    public open operator fun compareTo(other: Vec<UByte, Global>): Int =
+        when (this.partialCmp(other)) {
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1
+            else -> 0
+        }
 
-    public open operator fun compareTo(other: RustAllocString): Int = when (this.partialCmp(other)) { io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1; io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1; else -> 0 }
+    public open operator fun compareTo(other: RustAllocString): Int =
+        when (this.partialCmp(other)) {
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Less -> -1
+            io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater -> 1
+            else -> 0
+        }
+
+    override fun equals(other: Any?): Boolean =
+        when (other) {
+            is BytesMut -> this.eq(other)
+            is String -> this.eq(other)
+            is RustAllocString -> this.eq(other)
+            is Bytes -> this.eq(other)
+            else -> false
+        }
 
     public companion object {
         public operator fun invoke(
             ptr: NonNull,
-            len: Int,
-            cap: Int,
+            len: Usize,
+            cap: Usize,
             data: MutPtr,
         ): BytesMut = BytesMut(
             ptrCtorArg = ptr,
@@ -1194,12 +1253,12 @@ public open class BytesMut internal constructor(
          *
          * var bytes = BytesMut.withCapacity(64)
          * // `bytes` contains no data, even though there is capacity
-         * check(bytes.len() == 0)
-         * bytes.put("hello world".encodeToByteArray())
-         * check(bytes == "hello world".encodeToByteArray())
+         * check(bytes.len() == 0u.toUsize())
+         * bytes.put("hello world".encodeToByteArray().toUByteArray())
+         * check(bytes == "hello world".encodeToByteArray().toUByteArray())
          * ```
          */
-        public fun withCapacity(capacity: Int): BytesMut = BytesMut.fromVec(Vec.withCapacity(capacity))
+        public fun withCapacity(capacity: Usize): BytesMut = BytesMut.fromVec(Vec.withCapacity<UByte>(capacity, PrimitiveLayouts.U8))
 
         /**
          * Creates a new `BytesMut` with default capacity.
@@ -1214,13 +1273,13 @@ public open class BytesMut internal constructor(
          * import bytes.BytesMut
          *
          * var bytes = BytesMut.new()
-         * check(0 == bytes.len())
+         * check(0u.toUsize() == bytes.len())
          * bytes.reserve(2)
-         * bytes.putSlice("xy".encodeToByteArray())
-         * check("xy".encodeToByteArray() == bytes)
+         * bytes.putSlice("xy".encodeToByteArray().toUByteArray())
+         * check("xy".encodeToByteArray().toUByteArray() == bytes)
          * ```
          */
-        public fun new(): BytesMut = BytesMut.withCapacity(0)
+        public fun new(): BytesMut = BytesMut.withCapacity(0u.toUsize())
 
         /**
          * Creates a new `BytesMut` containing `len` zeros.
@@ -1239,11 +1298,11 @@ public open class BytesMut internal constructor(
          *
          * val zeros = BytesMut.zeroed(42)
          * check(zeros.capacity() >= 42)
-         * check(zeros.len() == 42)
+         * check(zeros.len() == 42u.toUsize())
          * zeros.intoIter().forEach({ x -> check(x == 0) })
          * ```
          */
-        public fun zeroed(len: Int): BytesMut = BytesMut.fromVec(Vec.fromElem(0, len))
+        public fun zeroed(len: Usize): BytesMut = BytesMut.fromVec(Vec.fromElem(0u.toUByte(), len, PrimitiveLayouts.U8))
 
         // private
         // For now, use a `Vec` to manage the memory for us, but we may want to
@@ -1254,21 +1313,21 @@ public open class BytesMut internal constructor(
         // suddenly a lot more expensive.
         public fun fromVec(vec: Vec<UByte, Global>): BytesMut {
             val vec1 = ManuallyDrop.new(vec)
-            val ptr = vptr(vec1.asMutPtr())
-            val len = vec1.len()
-            val cap = vec1.capacity()
+            val ptr = vptr(vec1.deref().asMutPtr())
+            val len = vec1.deref().len()
+            val cap = vec1.deref().capacity()
             val originalCapacityRepr = originalCapacityToRepr(cap)
-            val data = (originalCapacityRepr shl ORIGINAL_CAPACITY_OFFSET) or KIND_VEC
+            val data = (originalCapacityRepr shl ORIGINAL_CAPACITY_OFFSET.toInt()) or KIND_VEC
             return BytesMut(ptr = ptr, len = len, cap = cap, data = invalidPtr(data))
         }
 
-        public fun from(src: List<UByte>): BytesMut = BytesMut.fromVec(Vec.from(src))
+        public fun from(src: List<UByte>): BytesMut = BytesMut.fromVec(Vec.from(src, PrimitiveLayouts.U8))
 
         public fun from(src: String): BytesMut = BytesMut.from(src.encodeToByteArray().map { it.toUByte() })
 
         public fun default(): BytesMut = BytesMut.new()
 
-        public fun <T : Iterable<UByte>> fromIter(intoIter: T): BytesMut = BytesMut.fromVec(Vec.fromIter(intoIter))
+        public fun <T : Iterable<UByte>> fromIter(intoIter: T): BytesMut = BytesMut.fromVec(fromIteratorFromIterVecT(intoIter, PrimitiveLayouts.U8))
 
         public fun <T : Iterable<UByte>> fromIterUByte(intoIter: T): BytesMut = BytesMut.fromIter(intoIter)
     }
@@ -1285,7 +1344,7 @@ public open class BytesMut internal constructor(
 // other shenanigans to make it work.
 public open class Shared internal constructor(
     vecCtorArg: Vec<UByte, Global>,
-    public var originalCapacityRepr: Int,
+    public var originalCapacityRepr: Usize,
     public var refCount: AtomicUsize,
 ) {
     public var vec: Vec<UByte, Global> = vecCtorArg
@@ -1302,13 +1361,13 @@ public open class Shared internal constructor(
         // are ordered before the `refCount` is decremented. As such,
         // this `Acquire` will guarantee that those mutations are
         // visible to the current thread.
-        return this.refCount.load(Ordering.Acquire) == 1
+        return this.refCount.load(Ordering.Acquire) == 1u.toUsize()
     }
 
     public companion object {
         public operator fun invoke(
             vec: Vec<UByte, Global>,
-            originalCapacityRepr: Int,
+            originalCapacityRepr: Usize,
             refCount: AtomicUsize,
         ): Shared = Shared(
             vecCtorArg = vec,
@@ -1318,39 +1377,41 @@ public open class Shared internal constructor(
     }
 }
 
+private val constCheckL86C6: List<Unit> = listOf()
+
 // Assert that the alignment of `Shared` is divisible by 2.
 // Buffer storage strategy flags.
-public val KIND_ARC: Int = 0x0
+public val KIND_ARC: Usize = 0x0u.toUsize()
 
-public val KIND_VEC: Int = 0x1
+public val KIND_VEC: Usize = 0x1u.toUsize()
 
-public val KIND_MASK: Int = 0x1
+public val KIND_MASK: Usize = 0x1u.toUsize()
 
 // The max original capacity value. Any `Bytes` allocated with a greater initial
 // capacity will default to this.
-public val MAX_ORIGINAL_CAPACITY_WIDTH: Int = 17
+public val MAX_ORIGINAL_CAPACITY_WIDTH: Usize = 17u.toUsize()
 
 // The original capacity algorithm will not take effect unless the originally
 // allocated capacity was at least 1kb in size.
-public val MIN_ORIGINAL_CAPACITY_WIDTH: Int = 10
+public val MIN_ORIGINAL_CAPACITY_WIDTH: Usize = 10u.toUsize()
 
 // The original capacity is stored in powers of 2 starting at 1kb to a max of
 // 64kb. Representing it as such requires only 3 bits of storage.
-public val ORIGINAL_CAPACITY_MASK: Int = 0x1C
+public val ORIGINAL_CAPACITY_MASK: Usize = 0x1Cu.toUsize()
 
-public val ORIGINAL_CAPACITY_OFFSET: Int = 2
+public val ORIGINAL_CAPACITY_OFFSET: Usize = 2u.toUsize()
 
-public val VEC_POS_OFFSET: Int = 5
+public val VEC_POS_OFFSET: Usize = 5u.toUsize()
 
 // When the storage is in the `Vec` representation, the pointer can be advanced
 // at most this value. This is due to the amount of storage available to track
-// the offset is Int - number of KIND bits and number of ORIGINAL_CAPACITY
+// the offset is Usize - number of KIND bits and number of ORIGINAL_CAPACITY
 // bits.
-public val MAX_VEC_POS: Int = (UInt.MAX_VALUE shr VEC_POS_OFFSET).toInt()
+public val MAX_VEC_POS: Usize = Usize.MAX_VALUE shr VEC_POS_OFFSET.toInt()
 
-public val NOT_VEC_POS_MASK: Int = 0x1F
+public val NOT_VEC_POS_MASK: Usize = 0x1Fu.toUsize()
 
-public val PTR_WIDTH: Int = 64
+public val PTR_WIDTH: Usize = 64u.toUsize()
 
 public fun fromBytes(src: BytesMut): Bytes = src.freeze()
 
@@ -1360,15 +1421,15 @@ public fun fromBytes(src: BytesMut): Bytes = src.freeze()
 //
 //
 internal fun incrementShared(ptr: MutPtr) {
-    val oldSize = rustDerefPtr<Shared>(ptr).refCount.fetchAdd(1, Ordering.Relaxed)
-    if (oldSize > Int.MAX_VALUE) {
+    val oldSize = rustDerefPtr<Shared>(ptr).refCount.fetchAdd(1u.toUsize(), Ordering.Relaxed)
+    if (oldSize > Isize.MAX_VALUE.toUsize()) {
         abort()
     }
 }
 
 internal fun releaseShared(ptr: MutPtr) {
     // `Shared` storage... follow the drop steps from Arc.
-    if (rustDerefPtr<Shared>(ptr).refCount.fetchSub(1, Ordering.Release) != 1) {
+    if (rustDerefPtr<Shared>(ptr).refCount.fetchSub(1u.toUsize(), Ordering.Release) != 1u.toUsize()) {
         return
     }
     // This fence is needed to prevent reordering of use of the data and
@@ -1393,30 +1454,30 @@ internal fun releaseShared(ptr: MutPtr) {
     // instead.
     rustDerefPtr<Shared>(ptr).refCount.load(Ordering.Acquire)
     // Drop the data
-    drop(Box.fromRaw(ptr))
+    drop(Box.fromRaw<Shared>(ptr, NativeHandleTypeLayout<Shared>()))
 }
 
-internal fun originalCapacityToRepr(cap: Int): Int {
-    val width = PTR_WIDTH - ((cap shr MIN_ORIGINAL_CAPACITY_WIDTH).leadingZeros().toInt())
-    return min(width, MAX_ORIGINAL_CAPACITY_WIDTH - MIN_ORIGINAL_CAPACITY_WIDTH)
+internal fun originalCapacityToRepr(cap: Usize): Usize {
+    val width = PTR_WIDTH - ((cap shr MIN_ORIGINAL_CAPACITY_WIDTH.toInt()).leadingZeros().toUsize())
+    return minOf(width, MAX_ORIGINAL_CAPACITY_WIDTH - MIN_ORIGINAL_CAPACITY_WIDTH)
 }
 
-internal fun originalCapacityFromRepr(repr: Int): Int {
-    if (repr == 0) {
-        return 0
+internal fun originalCapacityFromRepr(repr: Usize): Usize {
+    if (repr == 0u.toUsize()) {
+        return 0u.toUsize()
     }
-    return 1 shl (repr + (MIN_ORIGINAL_CAPACITY_WIDTH - 1))
+    return 1u.toUsize() shl (repr + (MIN_ORIGINAL_CAPACITY_WIDTH - 1u)).toInt()
 }
 
-public fun List<UByte>.eq(other: BytesMut): Boolean = other == this
+public fun List<UByte>.eq(other: BytesMut): Boolean = other.deref() == this
 
 public fun List<UByte>.partialCmp(other: BytesMut): io.github.kotlinmania.rustlang.core.cmp.Ordering? = this.partialCmp(other)
 
-public fun String.eq(other: BytesMut): Boolean = other == this
+public fun String.eq(other: BytesMut): Boolean = other.eq(this)
 
 public fun String.partialCmp(other: BytesMut): io.github.kotlinmania.rustlang.core.cmp.Ordering? = (this.encodeToByteArray().map { it.toUByte() }).partialCmp(other)
 
-public fun Vec<UByte, Global>.eq(other: BytesMut): Boolean = other == this
+public fun Vec<UByte, Global>.eq(other: BytesMut): Boolean = other.eq(this)
 
 public fun Vec<UByte, Global>.partialCmp(other: BytesMut): io.github.kotlinmania.rustlang.core.cmp.Ordering? = other.partialCmp(this)
 
@@ -1424,19 +1485,15 @@ public fun RustAllocString.eq(other: BytesMut): Boolean = other == this
 
 public fun RustAllocString.partialCmp(other: BytesMut): io.github.kotlinmania.rustlang.core.cmp.Ordering? = this.asBytes().partialCmp(other)
 
-public fun <T> BytesMut.eq(other: T): Boolean = this == other
-
-public fun <T> BytesMut.partialCmpPartialOrd(other: T): io.github.kotlinmania.rustlang.core.cmp.Ordering? = this.partialCmp(other)
-
-public fun List<UByte>.eqBytesMut(other: BytesMut): Boolean = other == this
+public fun List<UByte>.eqBytesMut(other: BytesMut): Boolean = other.deref() == this
 
 public fun List<UByte>.partialCmpBytesMut(other: BytesMut): io.github.kotlinmania.rustlang.core.cmp.Ordering? = this.partialCmp(other)
 
-public fun String.eqBytesMut(other: BytesMut): Boolean = other == this
+public fun String.eqBytesMut(other: BytesMut): Boolean = other.eq(this)
 
 public fun String.partialCmpBytesMut(other: BytesMut): io.github.kotlinmania.rustlang.core.cmp.Ordering? = other.partialCmp(this)
 
-public fun Bytes.eq(other: BytesMut): Boolean = other == this
+public fun Bytes.eq(other: BytesMut): Boolean = other.deref() == this.deref()
 
 public fun fromVecUByte(bytes: BytesMut): Vec<UByte, Global> {
     val kind = bytes.kind()
@@ -1450,16 +1507,16 @@ public fun fromVecUByte(bytes: BytesMut): Vec<UByte, Global> {
         } else {
             val shared = (bytes1).deref().data
             if (rustDerefPtr<Shared>(shared).isUnique()) {
-                val vec = take(rustDerefPtr<Shared>(shared).vec, { Vec.new() })
+                val vec = take(rustDerefPtr<Shared>(shared).vec, { Vec.new<UByte>(PrimitiveLayouts.U8) })
                 releaseShared(shared)
                 vec
             } else {
-                return ManuallyDrop.intoInner(bytes1).deref().toVec()
+                return Vec.from(ManuallyDrop.intoInner(bytes1).deref(), PrimitiveLayouts.U8)
             }
         }
     val len = (bytes1).deref().len
     run {
-        copy<UByte>(((bytes1).deref().ptr.asPtr()).asConstPtr(), vec1.asMutPtr(), len)
+        copy(((bytes1).deref().ptr.asPtr()).asConstPtr(), vec1.asMutPtr(), len, typeLayoutT = PrimitiveLayouts.U8)
         vec1.setLen(len)
     }
     return vec1
@@ -1479,50 +1536,50 @@ internal fun vptr(ptr: MutPtr): NonNull =
  * It is equivalent to `addr as * T`, but this fails on miri when strict
  * provenance checking is enabled.
  */
-internal fun invalidPtr(addr: Int): MutPtr {
-    val ptr = MutPtr(0L).wrappingAdd(addr)
-    check(ptr.toInt() == addr)
+internal fun invalidPtr(addr: Usize): MutPtr {
+    val ptr = MutPtr(0L).wrappingAdd(addr, PrimitiveLayouts.U8)
+    check(ptr.rawAddress.toUsize() == addr)
     return ptr.cast()
 }
 
-internal fun rebuildVec(ptr: MutPtr, len: Int, cap: Int, off: Int): Vec<UByte, Global> {
+internal fun rebuildVec(ptr: MutPtr, len: Usize, cap: Usize, off: Usize): Vec<UByte, Global> {
     var len1 = len
     var cap1 = cap
     val ptr1 = ptr.sub(off, PrimitiveLayouts.U8)
     len1 += off
     cap1 += off
-    return Vec.fromRawParts(ptr1, len1, cap1)
+    return Vec.fromRawParts<UByte>(ptr1, len1, cap1, PrimitiveLayouts.U8)
 }
 
 // ===== impl SharedVtable =====
-public var SHARED_VTABLE: Vtable = Vtable(clone = ::sharedVClone, intoVec = ::sharedVToVec, intoMut = ::sharedVToMut, isUnique = ::sharedVIsUnique, drop = ::sharedVDrop)
+public val SHARED_VTABLE: Vtable = Vtable(clone = ::sharedVClone, intoVec = ::sharedVToVec, intoMut = ::sharedVToMut, isUnique = ::sharedVIsUnique, drop = ::sharedVDrop)
 
-internal fun sharedVClone(data: AtomicPtr, ptr: ConstPtr, len: Int): Bytes {
+internal fun sharedVClone(data: AtomicPtr, ptr: ConstPtr, len: Usize): Bytes {
     val shared = (data.load(Ordering.Relaxed)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     incrementShared(shared)
     val data1 = AtomicPtr.new(MutPtr(shared.rawAddress, shared.rawMeta))
     return Bytes.withVtable(ptr, len, data1, SHARED_VTABLE)
 }
 
-internal fun sharedVToVec(data: AtomicPtr, ptr: ConstPtr, len: Int): Vec<UByte, Global> {
+internal fun sharedVToVec(data: AtomicPtr, ptr: ConstPtr, len: Usize): Vec<UByte, Global> {
     val shared: MutPtr = data.load(Ordering.Relaxed).cast()
     return if (rustDerefPtr<Shared>(shared).isUnique()) {
         val shared1 = rustDerefPtr<Shared>(shared)
         // Drop shared
-        val vec = (shared1.vec).also { shared1.vec = Vec.new() }
+        val vec = (shared1.vec).also { shared1.vec = Vec.new<UByte>(PrimitiveLayouts.U8) }
         releaseShared(NonNull.from(shared1).asPtr())
         // Copy back buffer
-        copy<UByte>(ptr, vec.asMutPtr(), len, typeLayoutT = PrimitiveLayouts.U8)
+        copy(ptr, vec.asMutPtr(), len, typeLayoutT = PrimitiveLayouts.U8)
         vec.setLen(len)
         vec
     } else {
-        val v = Vec.from(Slice.fromRawParts(ptr, len))
+        val v = Vec.from(linearSliceView(ptr, len, PrimitiveLayouts.U8), PrimitiveLayouts.U8)
         releaseShared(shared)
         v
     }
 }
 
-internal fun sharedVToMut(data: AtomicPtr, ptr: ConstPtr, len: Int): BytesMut {
+internal fun sharedVToMut(data: AtomicPtr, ptr: ConstPtr, len: Usize): BytesMut {
     val shared: MutPtr = data.load(Ordering.Relaxed).cast()
     return if (rustDerefPtr<Shared>(shared).isUnique()) {
         val shared1 = rustDerefPtr<Shared>(shared)
@@ -1531,12 +1588,12 @@ internal fun sharedVToMut(data: AtomicPtr, ptr: ConstPtr, len: Int): BytesMut {
         val v = shared1.vec
         val vCapacity = v.capacity()
         val vPtr = v.asMutPtr()
-        val offset = ptr.offsetFrom((vPtr).asConstPtr(), PrimitiveLayouts.U8)
+        val offset = ptr.offsetFrom((vPtr).asConstPtr(), PrimitiveLayouts.U8).toUsize()
         val cap = vCapacity - offset
         val ptr1 = vptr(MutPtr(ptr.rawAddress, ptr.rawMeta))
         BytesMut(ptr = ptr1, len = len, cap = cap, data = NonNull.from(shared1).asPtr())
     } else {
-        val v1 = Vec.from(Slice.fromRawParts(ptr, len))
+        val v1 = Vec.from(linearSliceView(ptr, len, PrimitiveLayouts.U8), PrimitiveLayouts.U8)
         releaseShared(shared)
         BytesMut.fromVec(v1)
     }
@@ -1545,10 +1602,10 @@ internal fun sharedVToMut(data: AtomicPtr, ptr: ConstPtr, len: Int): BytesMut {
 internal fun sharedVIsUnique(data: AtomicPtr): Boolean {
     val shared = data.load(Ordering.Acquire)
     val refCount = rustDerefPtr<Shared>(shared.cast()).refCount.load(Ordering.Relaxed)
-    return refCount == 1
+    return refCount == 1u.toUsize()
 }
 
-internal fun sharedVDrop(data: AtomicPtr, ptr: ConstPtr, len: Int) {
+internal fun sharedVDrop(data: AtomicPtr, ptr: ConstPtr, len: Usize) {
     data.withMut({ shared ->
         releaseShared(((shared).read()).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
     })

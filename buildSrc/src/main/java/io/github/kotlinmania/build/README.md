@@ -52,6 +52,12 @@ files are checked against `SHASUMS256.txt`. Offline mode requires existing usabl
 inputs. Windows also needs the matching Node import library. Compiler executable
 overrides are individual executable values, not shell command lines.
 
+`--platform <os>-<arch>` builds for another desktop platform. The caller names a clang
+for it with `--cc` and `--cxx`, its target and sysroot with one `--compiler-argument`
+each, and where the binary goes with `--output-dir`. Windows is then built by that
+clang and its MinGW sysroot, not by Microsoft's tools. With `--prebuilt-dir`, a binary
+already in that directory is taken as it is instead of being compiled.
+
 Outputs and side effects:
 
 - Addon binaries replace `<addon>/build/Release/<target>.node`; on non-Windows
@@ -59,7 +65,8 @@ Outputs and side effects:
 - Release archives, checksum files, extracted headers and Windows import libraries
   are cached under `<build>/node-ffi/`.
 - Temporary objects and logs use `<build>/tmp/node-ffi/` and are cleaned per call.
-- The build receipt replaces `<build>/reports/node-ffi/<addon-directory-name>.json`.
+- The build receipt replaces `<build>/reports/node-ffi/<addon-directory-name>.json`,
+  with `-<os>-<arch>` after the name when `--platform` is given.
   Errors before its path is established produce a diagnostic without a receipt.
 - The ordinary command wait is five minutes, followed on timeout by forced process
   termination; the final forced-exit wait has no independent deadline.

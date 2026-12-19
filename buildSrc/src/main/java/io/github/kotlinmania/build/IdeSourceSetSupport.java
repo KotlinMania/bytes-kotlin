@@ -102,7 +102,9 @@ public final class IdeSourceSetSupport {
             Map.entry("x86_64Main", "src/targets/x86_64/x86_64Main"),
             Map.entry("x86_64Test", "src/targets/x86_64/x86_64Test"),
             Map.entry("wasm32Main", "src/targets/wasm32/wasm32Main"),
-            Map.entry("wasm32Test", "src/targets/wasm32/wasm32Test"));
+            Map.entry("wasm32Test", "src/targets/wasm32/wasm32Test"),
+            Map.entry("portableMain", "src/targets/portable/portableMain"),
+            Map.entry("portableTest", "src/targets/portable/portableTest"));
 
     private static final Map<String, String> DYNAMIC_PATHS = new ConcurrentHashMap<>();
 

@@ -1,19 +1,19 @@
 // port-lint: source buf/uninit_slice.rs
 package io.github.kotlinmania.bytes.buf.uninitslice
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFull
@@ -22,15 +22,11 @@ import io.github.kotlinmania.rustlang.core.ops.range.RangeTo
 import io.github.kotlinmania.rustlang.core.ops.range.RangeToInclusive
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Uninitialized byte slice.
@@ -50,7 +46,7 @@ import io.github.kotlinmania.rustlang.core.str.len
  */
 public open class UninitSlice internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = NativeHandleTypeLayout(),
 ) {
     public var field0: MutableList<MaybeUninit<UByte>>
         get() = value
@@ -62,7 +58,7 @@ public open class UninitSlice internal constructor(
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
         internal set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
 
-    internal constructor(value: MutableList<MaybeUninit<UByte>>, fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: MutableList<MaybeUninit<UByte>>, fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<UninitSlice> = TransparentTypeLayout(fieldLayout, { ptr, layout -> UninitSlice(ptr, layout) }, { it.value })
 
@@ -79,14 +75,14 @@ public open class UninitSlice internal constructor(
      * import bytes.buf.UninitSlice
      *
      * var data = ubyteArrayOf(102u.toUByte(), 111u.toUByte(), 111u.toUByte())
-     * val slice = UninitSlice.fromRawPartsMut(data.asMutPtr(), 3)
+     * val slice = withStackFrame { callFrame -> val subSlice0 = callFrame.allocMutPtr(data); try { UninitSlice.fromRawPartsMut(subSlice0, 3) } finally { for (subIdx0 in data.indices) data[subIdx0] = PrimitiveLayouts.U8.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U8.strideBytes) } }
      * slice.writeByte(0, 98u.toUByte())
-     * check("boo".encodeToByteArray() == data)
+     * check(("boo".encodeToByteArray().toUByteArray()).contentEquals(data))
      * ```
      */
-    public open fun writeByte(index: Int, byte: UByte) {
+    public open fun writeByte(index: Usize, byte: UByte) {
         check(index < this.len())
-        this[index until this.size].asMutPtr().write(byte, PrimitiveLayouts.U8)
+        this[RangeFrom(start = index)].asMutPtr().write(byte, PrimitiveLayouts.U8)
     }
 
     /**
@@ -104,15 +100,15 @@ public open class UninitSlice internal constructor(
      * import bytes.buf.UninitSlice
      *
      * var data = ubyteArrayOf(102u.toUByte(), 111u.toUByte(), 111u.toUByte())
-     * val slice = UninitSlice.fromRawPartsMut(data.asMutPtr(), 3)
-     * slice.copyFromSlice("bar".encodeToByteArray())
-     * check("bar".encodeToByteArray() == data)
+     * val slice = withStackFrame { callFrame -> val subSlice0 = callFrame.allocMutPtr(data); try { UninitSlice.fromRawPartsMut(subSlice0, 3) } finally { for (subIdx0 in data.indices) data[subIdx0] = PrimitiveLayouts.U8.readNative(subSlice0.rawAddress + subIdx0 * PrimitiveLayouts.U8.strideBytes) } }
+     * slice.copyFromSlice("bar".encodeToByteArray().toUByteArray())
+     * check(("bar".encodeToByteArray().toUByteArray()).contentEquals(data))
      * ```
      */
     public open fun copyFromSlice(src: List<UByte>) {
-        check(this.len() == src.size)
+        check(this.len() == src.size.toUsize())
         run {
-            copyNonoverlapping<UByte>(src.asPtr(), this.asMutPtr(), this.len(), typeLayoutT = PrimitiveLayouts.U8)
+            withStackFrame { callFrame -> val subSlice0 = callFrame.allocPtr(src); copyNonoverlapping(subSlice0, this.asMutPtr(), this.len(), typeLayoutT = PrimitiveLayouts.U8) }
         }
     }
 
@@ -172,53 +168,59 @@ public open class UninitSlice internal constructor(
      * val data = mutableListOf(0, 1, 2)
      * var slice = data
      * val len = BufMut.chunkMut(slice).len()
-     * check(len == 3)
+     * check(len == 3u.toUsize())
      * ```
      */
-    public open fun len(): Int = this.value.size
+    public open fun len(): Usize = this.value.size.toUsize()
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> = run { DebugStruct(fmt, "UninitSlice[...]").finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(fmt, "UninitSlice[...]").finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
-    public open fun index(index: Range<Int>): UninitSlice = UninitSlice.uninitRef(this.value[index])
+    public open fun index(index: Range<Usize>): UninitSlice = UninitSlice.uninitRef(index.let { rangeVal -> this.value.subList(rangeVal.start.toIndex(), rangeVal.end.toIndex()) })
 
-    public open fun indexMut(index: Range<Int>): RustMutableReference<UninitSlice> = UninitSlice.uninit(this.value[index])
+    public open fun indexMut(index: Range<Usize>): UninitSlice = UninitSlice.uninit(index.let { rangeVal -> this.value.subList(rangeVal.start.toIndex(), rangeVal.end.toIndex()) })
 
-    public open fun index(index: RangeFrom<Int>): UninitSlice = UninitSlice.uninitRef(this.value[index])
+    public open fun index(index: RangeFrom<Usize>): UninitSlice = UninitSlice.uninitRef(((this.value).subList(index.start.toIndex(), (this.value).size)))
 
-    public open fun indexMut(index: RangeFrom<Int>): RustMutableReference<UninitSlice> = UninitSlice.uninit(this.value[index])
+    public open fun indexMut(index: RangeFrom<Usize>): UninitSlice = UninitSlice.uninit(this.value.subList(index.start.toIndex(), this.value.size))
 
-    public open fun index(index: RangeFull): UninitSlice = UninitSlice.uninitRef(this.value[index])
+    public open fun index(index: RangeFull): UninitSlice = UninitSlice.uninitRef(this.value)
 
-    public open fun indexMut(index: RangeFull): RustMutableReference<UninitSlice> = UninitSlice.uninit(this.value[index])
+    public open fun indexMut(index: RangeFull): UninitSlice = UninitSlice.uninit(this.value)
 
-    public open fun index(index: RangeInclusive<Int>): UninitSlice = UninitSlice.uninitRef(this.value[index])
+    public open fun index(index: RangeInclusive<Usize>): UninitSlice = UninitSlice.uninitRef(index.let { rangeVal -> this.value.subList(rangeVal.start().toIndex(), rangeVal.end().toIndex() + 1) })
 
-    public open fun indexMut(index: RangeInclusive<Int>): RustMutableReference<UninitSlice> = UninitSlice.uninit(this.value[index])
+    public open fun indexMut(index: RangeInclusive<Usize>): UninitSlice = UninitSlice.uninit(index.let { rangeVal -> this.value.subList(rangeVal.start().toIndex(), rangeVal.end().toIndex() + 1) })
 
-    public open fun index(index: RangeTo<Int>): UninitSlice = UninitSlice.uninitRef(this.value[index])
+    public open fun index(index: RangeTo<Usize>): UninitSlice = UninitSlice.uninitRef(index.let { rangeVal -> this.value.subList(0, rangeVal.end.toIndex()) })
 
-    public open fun indexMut(index: RangeTo<Int>): RustMutableReference<UninitSlice> = UninitSlice.uninit(this.value[index])
+    public open fun indexMut(index: RangeTo<Usize>): UninitSlice = UninitSlice.uninit(index.let { rangeVal -> this.value.subList(0, rangeVal.end.toIndex()) })
 
-    public open fun index(index: RangeToInclusive<Int>): UninitSlice = UninitSlice.uninitRef(this.value[index])
+    public open fun index(index: RangeToInclusive<Usize>): UninitSlice = UninitSlice.uninitRef(index.let { rangeVal -> this.value.subList(0, rangeVal.end.toIndex() + 1) })
 
-    public open fun indexMut(index: RangeToInclusive<Int>): RustMutableReference<UninitSlice> = UninitSlice.uninit(this.value[index])
+    public open fun indexMut(index: RangeToInclusive<Usize>): UninitSlice = UninitSlice.uninit(index.let { rangeVal -> this.value.subList(0, rangeVal.end.toIndex() + 1) })
 
-    public open operator fun get(index: Range<Int>): UninitSlice = this.index(index)
+    public open operator fun get(index: Range<Usize>): UninitSlice = this.index(index)
 
-    public open operator fun get(index: RangeFrom<Int>): UninitSlice = this.index(index)
+    public open operator fun get(index: RangeFrom<Usize>): UninitSlice = this.index(index)
 
     public open operator fun get(index: RangeFull): UninitSlice = this.index(index)
 
-    public open operator fun get(index: RangeInclusive<Int>): UninitSlice = this.index(index)
+    public open operator fun get(index: RangeInclusive<Usize>): UninitSlice = this.index(index)
 
-    public open operator fun get(index: RangeTo<Int>): UninitSlice = this.index(index)
+    public open operator fun get(index: RangeTo<Usize>): UninitSlice = this.index(index)
 
-    public open operator fun get(index: RangeToInclusive<Int>): UninitSlice = this.index(index)
+    public open operator fun get(index: RangeToInclusive<Usize>): UninitSlice = this.index(index)
+
+    override fun toString(): String = StringBuilder().also { this.fmt(it) }.toString()
 
     public companion object {
-        public operator fun invoke(value: MutableList<MaybeUninit<UByte>>, fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = UnresolvedTypeLayout()): UninitSlice = UninitSlice(value, fieldLayout)
+        public operator fun invoke(value: MutableList<MaybeUninit<UByte>>, fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = NativeHandleTypeLayout()): UninitSlice = UninitSlice(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = UnresolvedTypeLayout()): UninitSlice = UninitSlice(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<MutableList<MaybeUninit<UByte>>> = NativeHandleTypeLayout()): UninitSlice = UninitSlice(fieldStorage, fieldLayout)
 
         /**
          * Creates a `UninitSlice` wrapping a slice of initialised memory.
@@ -228,11 +230,11 @@ public open class UninitSlice internal constructor(
          * ```kotlin
          * import bytes.buf.UninitSlice
          *
-         * var buffer = UByteArray(64) { 0u.toUByte() }
-         * val slice = UninitSlice.new(buffer)
+         * val buffer = UByteArray(64) { 0u.toUByte() }
+         * val slice = UninitSlice.new(buffer.chunksExactMut((buffer.size + 1).toUsize()).intoRemainder())
          * ```
          */
-        public fun new(slice: MutableList<UByte>): RustMutableReference<UninitSlice> = RustMutableReference(MutPtr(((((mutPtrFromRustCast(slice)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress), UnresolvedTypeLayout<UninitSlice>())
+        public fun new(slice: MutableList<UByte>): UninitSlice = rustDerefPtr<UninitSlice>((((mutPtrFromRustCast(slice)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))
 
         /**
          * Creates a `UninitSlice` wrapping a slice of uninitialised memory.
@@ -245,11 +247,11 @@ public open class UninitSlice internal constructor(
          *
          * val buffer = run { val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8); MutableList(64) { repeatElem0 } }
          * val slice = UninitSlice.uninit(buffer)
-         * val vec = Vec.withCapacity(1024)
+         * val vec = Vec.withCapacity(1024u.toUsize())
          * val spare: UninitSlice = vec.spareCapacityMut().into()
          * ```
          */
-        public fun uninit(slice: MutableList<MaybeUninit<UByte>>): RustMutableReference<UninitSlice> = RustMutableReference(MutPtr((((mutPtrFromRustCast(slice)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress), UnresolvedTypeLayout<UninitSlice>())
+        public fun uninit(slice: MutableList<MaybeUninit<UByte>>): UninitSlice = rustDerefPtr<UninitSlice>(((mutPtrFromRustCast(slice)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))
 
         public fun uninitRef(slice: List<MaybeUninit<UByte>>): UninitSlice = rustDerefPtr<UninitSlice>(((constPtrFromRustCast(slice)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))
 
@@ -266,17 +268,19 @@ public open class UninitSlice internal constructor(
          * ```kotlin
          * import bytes.buf.UninitSlice
          *
-         * val bytes = "hello world".encodeToByteArray().toVec()
+         * val bytes = Vec.from(("hello world".encodeToByteArray().toUByteArray()).toList(), PrimitiveLayouts.U8)
          * val ptr = mutPtrFromRustCast(bytes.asPtr())
          * val len = bytes.len()
          * val slice = UninitSlice.fromRawPartsMut(ptr, len)
          * ```
          */
-        public fun fromRawPartsMut(ptr: MutPtr, len: Int): RustMutableReference<UninitSlice> {
+        public fun fromRawPartsMut(ptr: MutPtr, len: Usize): UninitSlice {
             val maybeInit: MutableList<MaybeUninit<UByte>> = io.github.kotlinmania.rustlang.core.slice.raw.fromRawPartsMut(ptr, len)
             return UninitSlice.uninit(maybeInit)
         }
-
-        public fun from(slice: MutableList<UByte>): UninitSlice = UninitSlice.new(slice)
     }
 }
+
+public fun fromUninitSlice(slice: MutableList<UByte>): UninitSlice = UninitSlice.new(slice)
+
+public fun fromUninitSliceMaybeUninitUByteSlice(slice: MutableList<MaybeUninit<UByte>>): UninitSlice = UninitSlice.uninit(slice)

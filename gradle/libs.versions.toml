@@ -12,7 +12,7 @@ coroutines = "1.11.0"
 serialization = "1.13.0"
 datetime = "0.8.0"
 collectionsImmutable = "0.5.2"
-rustLang = "0.3.5"
+rustLang = "0.5.0"
 
 [plugins]
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "androidKmp" }
@@ -40,16 +40,21 @@ rust-lang-kotlin = { module = "io.github.kotlinmania:rust-lang-kotlin", version.
 bytes-commonMain = [
   "rust-lang-kotlin",
 ]
-bytes-commonTest = [
-  "serde-test-kotlin",
-]
+bytes-commonTest = []
 
-# Serde types occur in the public Bytes/BytesMut API.
-bytes-commonMainApi = ["serde-kotlin"]
+# Optional serde feature is excluded until serde-kotlin migrates to rust-lang-kotlin 0.5.0.
+bytes-commonMainApi = []
 bytes-kotlin-std-featureMain = [
   "rust-lang-kotlin",
 ]
 bytes-kotlin-serde-featureMain = [
   "rust-lang-kotlin",
   "serde-kotlin",
+]
+bytes-kotlin-std-featureTest = [
+  "rust-lang-kotlin",
+]
+bytes-kotlin-serde-featureTest = [
+  "rust-lang-kotlin",
+  "serde-test-kotlin",
 ]

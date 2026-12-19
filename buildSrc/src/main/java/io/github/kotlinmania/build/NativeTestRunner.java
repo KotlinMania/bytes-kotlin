@@ -364,7 +364,16 @@ public final class NativeTestRunner {
                     : options.target().equals("mingwX64") ? "Windows" : "Linux";
             Path scratchRoot = options.scratchDirectory() == null ? binary.getParent() : options.scratchDirectory();
             Files.createDirectories(scratchRoot);
-            temporary = Files.createTempDirectory(scratchRoot, "native-runtime-").toRealPath();
+            boolean useShortLocalTmp =
+                    !options.target().startsWith("androidNative")
+                            && hostOperatingSystem.equals(nativeOperatingSystem)
+                            && options.scratchDirectory() == null
+                            && scratchRoot.toString().length() > 56;
+            temporary =
+                    (useShortLocalTmp
+                            ? Files.createTempDirectory("km-")
+                            : Files.createTempDirectory(scratchRoot, "nr-"))
+                            .toRealPath();
             Duration hostTimeout = Duration.ofSeconds((long) options.timeoutSeconds() + 60L);
             ProcessResult result;
             if (options.target().startsWith("androidNative")) {

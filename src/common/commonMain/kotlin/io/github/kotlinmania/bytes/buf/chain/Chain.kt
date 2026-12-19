@@ -4,11 +4,15 @@ package io.github.kotlinmania.bytes.buf.chain
 import io.github.kotlinmania.bytes.buf.bufimpl.Buf
 import io.github.kotlinmania.bytes.buf.bufmut.BufMut
 import io.github.kotlinmania.bytes.buf.iter.IntoIter
+import io.github.kotlinmania.bytes.buf.take.asBuf
 import io.github.kotlinmania.bytes.buf.uninitslice.UninitSlice
 import io.github.kotlinmania.bytes.bytes.Bytes
 import io.github.kotlinmania.bytes.bytesmut.BytesMut
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public typealias Item = UByte
 
@@ -28,9 +32,9 @@ public typealias Item = UByte
  * import bytes.Buf
  * import bytes.Bytes
  *
- * var buf = ("hello ".encodeToByteArray()).chain("world".encodeToByteArray())
+ * var buf = ("hello ".encodeToByteArray().toUByteArray()).chain("world".encodeToByteArray().toUByteArray())
  * val full: Bytes = buf.copyToBytes(11)
- * check(full == "hello world".encodeToByteArray())
+ * check(full == "hello world".encodeToByteArray().toUByteArray())
  * ```
  *
  * [Buf.chain]: Buf.chain
@@ -39,6 +43,8 @@ public open class Chain<T, U>(
     public var a: T,
     public var b: U,
 ) {
+    override fun toString(): String = "Chain { a: $a, b: $b }"
+
     /**
      * Gets a reference to the first underlying `Buf`.
      *
@@ -47,8 +53,8 @@ public open class Chain<T, U>(
      * ```kotlin
      * import bytes.Buf
      *
-     * val buf = ("hello".encodeToByteArray()).chain("world".encodeToByteArray())
-     * check(buf.firstRef() == "hello".encodeToByteArray())
+     * val buf = ("hello".encodeToByteArray().toUByteArray()).chain("world".encodeToByteArray().toUByteArray())
+     * check(buf.firstRef() == "hello".encodeToByteArray().toUByteArray())
      * ```
      */
     public open fun firstRef(): T = this.a
@@ -61,10 +67,10 @@ public open class Chain<T, U>(
      * ```kotlin
      * import bytes.Buf
      *
-     * var buf = ("hello".encodeToByteArray()).chain("world".encodeToByteArray())
+     * var buf = ("hello".encodeToByteArray().toUByteArray()).chain("world".encodeToByteArray().toUByteArray())
      * buf.firstMut().advance(1)
      * val full = buf.copyToBytes(9)
-     * check(full == "elloworld".encodeToByteArray())
+     * check(full == "elloworld".encodeToByteArray().toUByteArray())
      * ```
      */
     public open fun firstMut(): kotlin.reflect.KMutableProperty0<T> {
@@ -79,8 +85,8 @@ public open class Chain<T, U>(
      * ```kotlin
      * import bytes.Buf
      *
-     * val buf = ("hello".encodeToByteArray()).chain("world".encodeToByteArray())
-     * check(buf.lastRef() == "world".encodeToByteArray())
+     * val buf = ("hello".encodeToByteArray().toUByteArray()).chain("world".encodeToByteArray().toUByteArray())
+     * check(buf.lastRef() == "world".encodeToByteArray().toUByteArray())
      * ```
      */
     public open fun lastRef(): U = this.b
@@ -93,10 +99,10 @@ public open class Chain<T, U>(
      * ```kotlin
      * import bytes.Buf
      *
-     * var buf = ("hello ".encodeToByteArray()).chain("world".encodeToByteArray())
+     * var buf = ("hello ".encodeToByteArray().toUByteArray()).chain("world".encodeToByteArray().toUByteArray())
      * buf.lastMut().advance(1)
      * val full = buf.copyToBytes(10)
-     * check(full == "hello orld".encodeToByteArray())
+     * check(full == "hello orld".encodeToByteArray().toUByteArray())
      * ```
      */
     public open fun lastMut(): kotlin.reflect.KMutableProperty0<U> {
@@ -111,10 +117,10 @@ public open class Chain<T, U>(
      * ```kotlin
      * import bytes.Buf
      *
-     * val chain = ("hello".encodeToByteArray()).chain("world".encodeToByteArray())
+     * val chain = ("hello".encodeToByteArray().toUByteArray()).chain("world".encodeToByteArray().toUByteArray())
      * val (first, last) = chain.intoInner()
-     * check(first == "hello".encodeToByteArray())
-     * check(last == "world".encodeToByteArray())
+     * check(first == "hello".encodeToByteArray().toUByteArray())
+     * check(last == "world".encodeToByteArray().toUByteArray())
      * ```
      */
     public open fun intoInner(): Pair<T, U> = Pair(this.a, this.b)
@@ -127,7 +133,7 @@ public open class Chain<T, U>(
     }
 }
 
-public fun <T, U> Chain<T, U>.remaining(): Int where T : Buf<T>, U : Buf<U> = this.a.remaining().saturatingAdd(this.b.remaining())
+public fun <T, U> Chain<T, U>.remaining(): Usize where T : Buf<T>, U : Buf<U> = this.a.remaining().saturatingAdd(this.b.remaining())
 
 public fun <T, U> Chain<T, U>.chunk(): List<UByte> where T : Buf<T>, U : Buf<U> =
     if (this.a.hasRemaining()) {
@@ -136,10 +142,10 @@ public fun <T, U> Chain<T, U>.chunk(): List<UByte> where T : Buf<T>, U : Buf<U> 
         this.b.chunk()
     }
 
-public fun <T, U> Chain<T, U>.advance(cnt: Int) where T : Buf<T>, U : Buf<U> {
+public fun <T, U> Chain<T, U>.advance(cnt: Usize) where T : Buf<T>, U : Buf<U> {
     var cnt1 = cnt
     val aRem = this.a.remaining()
-    if (aRem != 0) {
+    if (aRem != 0u.toUsize()) {
         if (aRem >= cnt1) {
             this.a.advance(cnt1)
             return
@@ -151,17 +157,23 @@ public fun <T, U> Chain<T, U>.advance(cnt: Int) where T : Buf<T>, U : Buf<U> {
     this.b.advance(cnt1)
 }
 
-public fun <T, U> Chain<T, U>.copyToBytes(len: Int): Bytes where T : Buf<T>, U : Buf<U> {
+public fun <T, U> Chain<T, U>.chunksVectored(dst: MutableList<IoSlice>): Usize where T : Buf<T>, U : Buf<U> {
+    var n = this.a.chunksVectored(dst)
+    n += this.b.chunksVectored(dst.subList(n.toIndex(), dst.size))
+    return n
+}
+
+public fun <T, U> Chain<T, U>.copyToBytes(len: Usize): Bytes where T : Buf<T>, U : Buf<U> {
     val aRem = this.a.remaining()
     return if (aRem >= len) {
         this.a.copyToBytes(len)
-    } else if (aRem == 0) {
+    } else if (aRem == 0u.toUsize()) {
         this.b.copyToBytes(len)
     } else {
         check(len - aRem <= this.b.remaining()) { "`len` greater than remaining" }
         val ret = BytesMut.withCapacity(len)
         ret.put(this.a)
-        ret.put((this.b).take(len - aRem))
+        ret.put((this.b).take(len - aRem).asBuf())
         ret.freeze()
     }
 }
@@ -169,18 +181,20 @@ public fun <T, U> Chain<T, U>.copyToBytes(len: Int): Bytes where T : Buf<T>, U :
 internal class ChainBufAdapter<T, U>(
     private val value: Chain<T, U>,
 ) : Buf<ChainBufAdapter<T, U>> where T : Buf<T>, U : Buf<U> {
-    public override fun remaining(): Int = this.value.remaining()
+    public override fun remaining(): Usize = this.value.remaining()
 
     public override fun chunk(): List<UByte> = this.value.chunk()
 
-    public override fun advance(cnt: Int) = this.value.advance(cnt)
+    public override fun advance(cnt: Usize) = this.value.advance(cnt)
 
-    public override fun copyToBytes(len: Int): Bytes = this.value.copyToBytes(len)
+    public override fun chunksVectored(dst: MutableList<IoSlice>): Usize = this.value.chunksVectored(dst)
+
+    public override fun copyToBytes(len: Usize): Bytes = this.value.copyToBytes(len)
 }
 
 internal fun <T, U> Chain<T, U>.asBuf(): ChainBufAdapter<T, U> where T : Buf<T>, U : Buf<U> = ChainBufAdapter<T, U>(this)
 
-public fun <T, U> Chain<T, U>.remainingMut(): Int where T : BufMut<T>, U : BufMut<U> = this.a.remainingMut().saturatingAdd(this.b.remainingMut())
+public fun <T, U> Chain<T, U>.remainingMut(): Usize where T : BufMut<T>, U : BufMut<U> = this.a.remainingMut().saturatingAdd(this.b.remainingMut())
 
 public fun <T, U> Chain<T, U>.chunkMut(): UninitSlice where T : BufMut<T>, U : BufMut<U> =
     if (this.a.hasRemainingMut()) {
@@ -189,10 +203,10 @@ public fun <T, U> Chain<T, U>.chunkMut(): UninitSlice where T : BufMut<T>, U : B
         this.b.chunkMut()
     }
 
-public fun <T, U> Chain<T, U>.advanceMut(cnt: Int) where T : BufMut<T>, U : BufMut<U> {
+public fun <T, U> Chain<T, U>.advanceMut(cnt: Usize) where T : BufMut<T>, U : BufMut<U> {
     var cnt1 = cnt
     val aRem = this.a.remainingMut()
-    if (aRem != 0) {
+    if (aRem != 0u.toUsize()) {
         if (aRem >= cnt1) {
             this.a.advanceMut(cnt1)
             return
@@ -207,11 +221,11 @@ public fun <T, U> Chain<T, U>.advanceMut(cnt: Int) where T : BufMut<T>, U : BufM
 internal class ChainBufMutAdapter<T, U>(
     private val value: Chain<T, U>,
 ) : BufMut<ChainBufMutAdapter<T, U>> where T : BufMut<T>, U : BufMut<U> {
-    public override fun remainingMut(): Int = this.value.remainingMut()
+    public override fun remainingMut(): Usize = this.value.remainingMut()
 
     public override fun chunkMut(): UninitSlice = this.value.chunkMut()
 
-    public override fun advanceMut(cnt: Int) = this.value.advanceMut(cnt)
+    public override fun advanceMut(cnt: Usize) = this.value.advanceMut(cnt)
 }
 
 internal fun <T, U> Chain<T, U>.asBufMut(): ChainBufMutAdapter<T, U> where T : BufMut<T>, U : BufMut<U> = ChainBufMutAdapter<T, U>(this)

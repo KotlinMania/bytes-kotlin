@@ -38,15 +38,28 @@ permissions:
   contents: read
 
 jobs:
+  libraries:
+    uses: ./.github/workflows/ffi-libraries.yml
+    with:
+      napi: true
+      name: js
+
   macosArm64:
     name: Build and Test (JS - macosArm64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'macosArm64' }}
+    needs: [libraries]
     runs-on: macos-latest
     permissions:
       contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: js-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -90,12 +103,19 @@ jobs:
   linuxX64:
     name: Build and Test (JS - linuxX64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'linuxX64' }}
+    needs: [libraries]
     runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: js-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -139,12 +159,19 @@ jobs:
   linuxArm64:
     name: Build and Test (JS - linuxArm64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'linuxArm64' }}
+    needs: [libraries]
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: js-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:
@@ -188,12 +215,19 @@ jobs:
   mingwX64:
     name: Build and Test (JS - mingwX64)
     if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'mingwX64' }}
+    needs: [libraries]
     runs-on: windows-latest
     permissions:
       contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Download N-API payloads, if the port has any
+        uses: actions/download-artifact@v8
+        with:
+          pattern: js-napi-payloads
+          merge-multiple: true
+          path: build/napi-distribution/
       - name: Set up JDK 21
         uses: actions/setup-java@v6.3.0
         with:

@@ -4,8 +4,7 @@ package io.github.kotlinmania.bytes.fmt.debug
 import io.github.kotlinmania.bytes.bytes.Bytes
 import io.github.kotlinmania.bytes.bytesmut.BytesMut
 import io.github.kotlinmania.bytes.fmt.BytesRef
-import io.github.kotlinmania.rustlang.core.fmt.fmt
-import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -16,7 +15,7 @@ import io.github.kotlinmania.rustlang.core.result.Result as RustResult
  * ASCII strings or contain a lot of ASCII strings (e. g. HTTP),
  * it is convenient to print strings as ASCII when possible.
  */
-public fun BytesRef.fmt(f: StringBuilder): Result {
+public fun BytesRef.fmt(f: StringBuilder): RustResult<Unit, Error> {
     f.append("b\"")
     for (b in this.value) {
         // https://doc.rust-lang.org/reference/tokens.html#byte-escapes
@@ -31,16 +30,24 @@ public fun BytesRef.fmt(f: StringBuilder): Result {
         } else if (b == 0u.toUByte()) {
             f.append("\\0")
             // ASCII printable
-        } else if ((0x20 until 0x7f).contains(b)) {
+        } else if ((0x20u.toUByte() until 0x7fu.toUByte()).contains(b)) {
             f.append("${b.toInt().toChar()}")
         } else {
-            f.append("\\x$b")
+            f.append("\\x${b.toString(16).padStart(2, '0')}")
         }
     }
     f.append("\"")
-    return RustResult.Ok(Unit)
+    return RustResult.Ok<Unit, Error>(Unit)
 }
 
-public fun Bytes.fmt(f: StringBuilder): Result = f.append((BytesRef(this.asRef())).toString())
+public fun Bytes.fmt(f: StringBuilder): RustResult<Unit, Error> =
+    run {
+        f.append((BytesRef(this.asRef())).toString())
+        RustResult.Ok<Unit, Error>(Unit)
+    }
 
-public fun BytesMut.fmt(f: StringBuilder): Result = f.append((BytesRef(this.asRef())).toString())
+public fun BytesMut.fmt(f: StringBuilder): RustResult<Unit, Error> =
+    run {
+        f.append((BytesRef(this.asRef())).toString())
+        RustResult.Ok<Unit, Error>(Unit)
+    }

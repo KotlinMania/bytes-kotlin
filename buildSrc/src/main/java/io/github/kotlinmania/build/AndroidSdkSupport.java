@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -23,6 +25,9 @@ import javax.inject.Inject;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
+import org.gradle.api.file.FileCollection;
+import org.gradle.api.file.FileTree;
+import org.gradle.api.file.FileSystemLocationProperty;
 import org.gradle.api.tasks.TaskProvider;
 import org.gradle.process.ExecOperations;
 import org.gradle.process.ExecResult;
@@ -65,7 +70,61 @@ public final class AndroidSdkSupport {
         public abstract ExecOperations getExecOperations();
     }
 
+    /**
+     * Keeps the project's own classes that are named {@code R}. The Android plugin leaves every class of that name out of
+     * a library, as though each were the one that it generates for an app's resources.
+     */
+    private static void keepClassesNamedR(Project project) {
+        // What the tests compile with, what they run with, what another module runs with, and what is published.
+        keepClassesNamedR(project, "bundleAndroidMainClassesToCompileJar", "getClasses", "getOutput");
+        keepClassesNamedR(project, "bundleAndroidMainClassesToRuntimeJar", "getClasses", "getOutput");
+        keepClassesNamedR(project, "bundleLibRuntimeToDirAndroidMain", "getClasses", "getOutput");
+        keepClassesNamedR(project, "syncAndroidMainLibJars", "getMainScopeClassFiles", "getMainClassLocation");
+    }
+
+    private static void keepClassesNamedR(Project project, String bundle, String classes, String output) {
+        project.getTasks().matching(task -> bundle.equals(task.getName())).configureEach(task -> task.doLast(bundled -> {
+            File library = ((FileSystemLocationProperty<?>) FeaturePartitionPlugin.invokeNoArg(bundled, output)).get().getAsFile();
+            List<FileTree> sources = new ArrayList<>();
+            for (File from : (FileCollection) FeaturePartitionPlugin.invokeNoArg(bundled, classes)) {
+                // A project without Kotlin for Android names a folder of classes that nothing has made.
+                if (!from.exists()) {
+                    continue;
+                }
+                sources.add((from.isDirectory() ? project.fileTree(from) : project.zipTree(from))
+                    .matching(pattern -> pattern.include("**/R.class", "**/R$*.class")));
+            }
+            if (library.isDirectory()) {
+                copyInto(library.toPath(), sources);
+                return;
+            }
+            try (FileSystem jar = FileSystems.newFileSystem(library.toPath())) {
+                copyInto(jar.getPath("/"), sources);
+            } catch (IOException e) {
+                throw new GradleException("Failed adding the classes named R to " + library, e);
+            }
+        }));
+    }
+
+    private static void copyInto(Path root, List<FileTree> sources) {
+        for (FileTree source : sources) {
+            source.visit(file -> {
+                if (file.isDirectory()) {
+                    return;
+                }
+                Path entry = root.resolve(file.getRelativePath().getPathString());
+                try {
+                    Files.createDirectories(entry.getParent());
+                    Files.copy(file.getFile().toPath(), entry, StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException e) {
+                    throw new GradleException("Failed writing " + entry, e);
+                }
+            });
+        }
+    }
+
     public static void configure(Project project) {
+        keepClassesNamedR(project);
         Project rootProject = project.getRootProject();
         String revision = prop(project, "android.commandLineTools.revision", "16111833");
         String compileSdk = prop(project, "android.compileSdk", "34");

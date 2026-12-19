@@ -2,6 +2,8 @@
 package io.github.kotlinmania.bytes.buf.iter
 
 import io.github.kotlinmania.bytes.buf.bufimpl.Buf
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Iterator over the bytes contained by the buffer.
@@ -13,7 +15,7 @@ import io.github.kotlinmania.bytes.buf.bufimpl.Buf
  * ```kotlin
  * import bytes.Bytes
  *
- * val buf = Bytes.from("abc".encodeToByteArray())
+ * val buf = Bytes.from("abc".encodeToByteArray().toUByteArray())
  * var iter = buf.intoIter()
  * check(iter.next() == 97u.toUByte())
  * check(iter.next() == 98u.toUByte())
@@ -24,6 +26,8 @@ import io.github.kotlinmania.bytes.buf.bufimpl.Buf
 public open class IntoIter<T>(
     public var inner: T,
 ) {
+    override fun toString(): String = "IntoIter { inner: $inner }"
+
     /**
      * Consumes this `IntoIter`, returning the underlying value.
      *
@@ -33,7 +37,7 @@ public open class IntoIter<T>(
      * import bytes.Buf
      * import bytes.Bytes
      *
-     * val buf = Bytes.from("abc".encodeToByteArray())
+     * val buf = Bytes.from("abc".encodeToByteArray().toUByteArray())
      * var iter = buf.intoIter()
      * check(iter.next() == 97u.toUByte())
      * val buf1 = iter.intoInner()
@@ -53,7 +57,7 @@ public open class IntoIter<T>(
      * import bytes.Buf
      * import bytes.Bytes
      *
-     * val buf = Bytes.from("abc".encodeToByteArray())
+     * val buf = Bytes.from("abc".encodeToByteArray().toUByteArray())
      * var iter = buf.intoIter()
      * check(iter.next() == 97u.toUByte())
      * check(2 == iter.getRef().remaining())
@@ -72,7 +76,7 @@ public open class IntoIter<T>(
      * import bytes.Buf
      * import bytes.BytesMut
      *
-     * val buf = BytesMut.from("abc".encodeToByteArray())
+     * val buf = BytesMut.from("abc".encodeToByteArray().toUByteArray())
      * var iter = buf.intoIter()
      * check(iter.next() == 97u.toUByte())
      * iter.getMut().advance(1)
@@ -92,7 +96,7 @@ public open class IntoIter<T>(
          * ```kotlin
          * import bytes.Bytes
          *
-         * val buf = Bytes.fromStatic("abc".encodeToByteArray())
+         * val buf = Bytes.fromStatic("abc".encodeToByteArray().toUByteArray())
          * var iter = buf.intoIter()
          * check(iter.next() == 97u.toUByte())
          * check(iter.next() == 98u.toUByte())
@@ -109,11 +113,11 @@ public fun <T : Buf<T>> IntoIter<T>.next(): UByte? {
         return null
     }
     val b = this.inner.chunk()[0]
-    this.inner.advance(1)
+    this.inner.advance(1u.toUsize())
     return b
 }
 
-public fun <T : Buf<T>> IntoIter<T>.sizeHint(): Pair<Int, Int?> {
+public fun <T : Buf<T>> IntoIter<T>.sizeHint(): Pair<Usize, Usize?> {
     val rem = this.inner.remaining()
     return Pair(rem, rem)
 }

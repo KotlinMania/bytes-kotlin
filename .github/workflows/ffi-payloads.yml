@@ -1,0 +1,135 @@
+name: FFI host payloads (JNI, N-API, Native)
+
+on:
+  workflow_call:
+    inputs:
+      matrix_json:
+        description: "JSON array of host runners ({runner, platform, native_target, native})"
+        type: string
+        required: true
+      ffi_jvm:
+        description: "Build debug+release JNI payloads for every platform by toolchain"
+        type: boolean
+        required: false
+        default: false
+      ffi_napi:
+        description: "Build debug+release N-API .node payloads for every platform by toolchain"
+        type: boolean
+        required: false
+        default: false
+      ffi_native:
+        description: "Compile debug+release native C/ASM wrappers by toolchain and run the Kotlin/Native tests on each host"
+        type: boolean
+        required: false
+        default: false
+      run_tests:
+        description: "Execute JNI, N-API, and Native runtime tests on each host runner"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  libraries:
+    if: ${{ inputs.ffi_jvm || inputs.ffi_napi || inputs.ffi_native }}
+    uses: ./.github/workflows/ffi-libraries.yml
+    with:
+      jvm: ${{ inputs.ffi_jvm }}
+      napi: ${{ inputs.ffi_napi }}
+      native: ${{ inputs.ffi_native }}
+
+  ffi:
+    name: FFI ${{ matrix.platform }}
+    needs: [libraries]
+    if: ${{ !cancelled() && needs.libraries.result != 'failure' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.matrix_json) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-provider: ${{ matrix.platform == 'windows-x86_64' && 'basic' || 'enhanced' }}
+
+      - name: Set up Node.js
+        if: ${{ inputs.ffi_napi }}
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: Set up Yarn
+        if: ${{ inputs.ffi_napi }}
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+
+      - name: Download JNI payloads (Debug + Release)
+        if: ${{ inputs.ffi_jvm && inputs.run_tests }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ffi-jni-payloads
+          path: build/jni-distribution/
+
+      - name: Test host JNI payload (Debug + Release)
+        if: ${{ inputs.ffi_jvm && inputs.run_tests }}
+        shell: bash
+        run: ./gradlew testHostJniPayload --no-daemon --max-workers=2 --no-configuration-cache
+
+      - name: Download N-API payloads (Debug + Release)
+        if: ${{ inputs.ffi_napi && inputs.run_tests }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ffi-napi-payloads
+          path: build/napi-distribution/
+
+      - name: Test host N-API payload (Debug + Release)
+        if: ${{ inputs.ffi_napi && inputs.run_tests }}
+        shell: bash
+        env:
+          ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
+        run: ./gradlew testHostNapiPayload --no-daemon --max-workers=2 --no-configuration-cache
+
+      - name: Build and verify host Native C bindings (Debug + Release)
+        if: ${{ inputs.ffi_native && matrix.platform == 'macos-aarch64' }}
+        shell: bash
+        run: ./gradlew verifyHostNativeFfi --no-daemon --max-workers=2 --no-configuration-cache
+
+      - name: Download native test programs
+        if: ${{ matrix.native && inputs.run_tests && matrix.platform != 'macos-aarch64' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ffi-native-test-programs
+          path: build/bin/
+
+      - name: Run host native tests
+        if: ${{ matrix.native && inputs.run_tests && matrix.platform != 'macos-aarch64' }}
+        shell: bash
+        run: |
+          test_binary=$(echo build/bin/${{ matrix.native_target }}/debugTest/test.*exe)
+          chmod +x "$test_binary"
+          "./$test_binary"
+
+      - name: Upload FFI host test reports
+        if: always() && inputs.run_tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: ffi-tests-${{ matrix.platform }}
+          path: |
+            build/test-results/
+          retention-days: 7
+          if-no-files-found: warn
